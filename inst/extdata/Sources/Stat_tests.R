@@ -269,7 +269,6 @@ for (TEST in TESTs) { #TEST <- TESTs[1L] #TEST <- TESTs[2L]
 # msqrob2
 if (((dataType == "PG") && ("QFeatures_obj" %in% names(quantData_list))) || (dataType %in% c("peptides", "modPeptides"))) {
   requireNamespace("msqrob2")
-  requireNamespace("ExploreModelMatrix")
   cat("   - MSqRob test\n")
   #
   # Supplement experiment structure in the object
@@ -308,8 +307,9 @@ if (((dataType == "PG") && ("QFeatures_obj" %in% names(quantData_list))) || (dat
   #
   models <- rowData(qf[[nm]])[["msqrobModels"]]
   #models[[1L]]@params
-  # vd <- ExploreModelMatrix::VisualizeDesign(sampleData = colData(qf),
-  #                                           designFormula = msqrobForm2,
+  #requireNamespace("ExploreModelMatrix")
+  #vd <- ExploreModelMatrix::VisualizeDesign(sampleData = colData(qf),
+  #                                          designFormula = msqrobForm2,
   #                                           textSizeFitted = 4)
   # vd$plotlist
   #
