@@ -2,7 +2,7 @@
 requireNamespace("data.table")
 #
 SSH_on %<o% FALSE
-fastas <- unique(fastas)
+fastas <- unique(normalizePath(fastas, "/", FALSE)) # Only full paths!
 #fastas <- fastas$Full
 #
 # Function to only display the useful part of paths
@@ -220,8 +220,7 @@ opt <- vapply(fasta_types, \(x) { paste(c(x, rep(" ", 400L-nchar(x))), collapse 
 cont_types <- setNames(c("No", "Yes"), c("", "+"))
 opt2 <- vapply(cont_types, \(x) { paste(c(x, rep(" ", 400L-nchar(x))), collapse = "") }, "")
 fastasTbl$Data <- fastasTbl$Headers <- NA
-fastasTbl$Species <- rep("prompt user", nrow(fastasTbl))
-fastasTbl$Type <- rep("unknown", nrow(fastasTbl))
+fastasTbl$Species <- fastasTbl$Type <- rep("unknown", nrow(fastasTbl))
 fastasTbl$"Regexes test" <- ""
 tstL <- (nrow(fastasTbl) > 1L)+1L
 whFnd <- which(fastasTbl$Exists)
@@ -253,15 +252,16 @@ fastasTbl$Species[whFnd] <- vapply(fastasTbl$Headers[whFnd], \(hdrs) { #hdrs <- 
   hdrs <- grep("^[A-Z][a-z]+( [a-zA-Z]+( .*)?)", hdrs, value = TRUE)
   if (length(hdrs)) {
     hdrs <- data.table::data.table(Species = hdrs, Species2 = hdrs)
-    hdrs <- hdrs[, .(Count = length(c(Species))), by = .(Species = Species2)]
+    hdrs <- hdrs[, .(Count = length(c(Species))),
+                 by = .(Species = Species2)]
     hdrs <- as.data.frame(hdrs)
     hdrs <- hdrs[order(hdrs$Count, decreasing = TRUE),]
     hdrs <- if (hdrs$Count[1L] > sum(hdrs$Count)*0.95) { hdrs$Species[1L] } else { "mixed" }
-  } else { hdrs <- "prompt user" }
+  } else { hdrs <- "unknown" }
   return(hdrs)
 }, "")
 optSrc <- unique(c(fasta_types, "unknown"))
-optSpc <- unique(c(fastasTbl$Species, "prompt user"))
+optSpc <- unique(c(fastasTbl$Species, "unknown"))
 if (!"Contaminants regex" %in% colnames(fastasTbl)) { fastasTbl$"Contaminants regex" <- "^CON__" }
 if (!"Reverse regex" %in% colnames(fastasTbl)) { fastasTbl$"Reverse regex" <- "^rev_" }
 # Below: commented code for automated calculation of number of reverse and contaminant hits for a given database
@@ -361,6 +361,7 @@ colnames(annotTbl2)[4L] <- ""
 #
 nr <- nrow(fastasTbl)
 rws <- seq_len(nr)
+rws2 <- as.character(rws)
 appNm <- paste0(dtstNm, " - Fasta databases")
 ui <- shiny::fluidPage(
   shinyjs::useShinyjs(),
@@ -414,10 +415,13 @@ fastasTbl2$Type <- shinySelectInput(fastasTbl$Type,
                                     paste0(30L*max(c(nchar(optSrc), 2L)), "px"))
 fastasTbl2$"Contaminants-only" <- shinyCheckInput(fastasTbl2$"Contaminants-only",
                                                   "ContOnly")
-fastasTbl2$Species <- shinySelectInput(fastasTbl$Species,
-                                       "Species",
-                                       optSpc,
-                                       paste0(30L*max(c(nchar(optSpc), 2L)), "px"))
+# fastasTbl2$Species <- shinySelectInput(fastasTbl$Species,
+#                                        "Species",
+#                                        optSpc,
+#                                        paste0(30L*max(c(nchar(optSpc), 2L)), "px"))
+fastasTbl2$Species <- shinyTextInput(fastasTbl$Species,
+                                     "Species",
+                                     paste0(30L*max(c(nchar(optSpc), 2L)), "px"))
 fastasTbl2$"Contaminants regex" <- fastasTbl$"Contaminants regex"
 fastasTbl2$"Reverse regex" <- fastasTbl$"Reverse regex"
 NmWdth <- paste0(as.character(min(c(80L, max(nchar(fastasTbl2$Name))))*8L), "px")
@@ -620,9 +624,9 @@ table.on('change', 'select', function() {
     output$annotFls <- updt_AnnotFls()
   })
   shiny::observeEvent(input$saveBtn, {
-    fastasTbl3$Contaminant <- vapply(rws, \(x) { input[[paste0("ContOnly___", as.character(x))]] }, TRUE)
-    fastasTbl3$Type <- vapply(rws, \(x) { input[[paste0("Type___", as.character(x))]] }, "a")
-    fastasTbl3$Species <- vapply(rws, \(x) { input[[paste0("Species___", as.character(x))]] }, "a")
+    fastasTbl3$Contaminant <- vapply(rws2, \(x) { input[[paste0("ContOnly___", x)]] }, TRUE)
+    fastasTbl3$Type <- vapply(rws2, \(x) { input[[paste0("Type___", x)]] }, "a")
+    fastasTbl3$Species <- vapply(rws2, \(x) { input[[paste0("Species___", x)]] }, "a")
     assign("fastasTbl3", fastasTbl3, envir = .GlobalEnv)
     assign("annotTbl3", ANNOTTBL(), envir = .GlobalEnv)
     shiny::stopApp()
@@ -646,14 +650,6 @@ if (Annotate) {
   AnnotFls %<o% annotTbl3$Path
 }
 fastasTbl %<o% fastasTbl3
-w <- which(fastasTbl$Species == "prompt user")
-if (length(w)) {
-  for (i in w) {
-    fastasTbl$Species[i] <- svDialogs::dlg_input(paste0("What is the main species in Fasta \"",
-                                                        fastasTbl$Full[i],
-                                                        "\" (ignore contaminants; write \"mixed\" if not single species)?"))$res
-  }
-}
 Sp <- gsub(" *[(|[].*", "", fastasTbl$Species)
 #
 # I used to depend on function taxonomy from package myTAI... but it has been retired, although it still works.
@@ -663,7 +659,7 @@ source(paste0(libPath, "/extdata/Sources/taxonomy.R"))
 kount <- 0L
 while (((!kount) || inherits(tst, "try-error")) && (kount < 20L)) {
   tst <- try(setNames(lapply(Sp, \(x) {
-    if (is.na(x) | (x %in% c("mixed", "prompt user", "unknown"))) { return() }
+    if (is.na(x) | (x %in% c("mixed", "unknown"))) { return() }
     suppressMessages(taxonomy(organism = x, db = "ncbi", output = "classification"))
   }), Sp), silent = TRUE)
   kount <- kount + 1L
@@ -701,7 +697,7 @@ dbs <- setNames(lapply(whFnd, \(i) { #i <- whFnd[1L] #i <- whFnd[2L]
     if (!inherits(g, "try-error")) { tmp <- tmp[g,] }
   }
   tmp$"Protein of interest" <- (fastasTbl$Name[i] == "Proteins of interest.fasta")
-  if ((!is.na(fastasTbl$Species[i])) && (!fastasTbl$Species[i] %in% c("mixed", "prompt user", "unknown"))) {
+  if ((!is.na(fastasTbl$Species[i])) && (!fastasTbl$Species[i] %in% c("mixed", "unknown"))) {
     tmp$Organism_Full <- fastasTbl$Species[i]
   }
   if (taxTst) {
@@ -711,14 +707,15 @@ dbs <- setNames(lapply(whFnd, \(i) { #i <- whFnd[1L] #i <- whFnd[2L]
   return(tmp)
 }), fastasTbl$Full[whFnd])
 #
-kol <- c("Organism_Full", "Organism")
+kols <- c("Organism_Full", "Organism")
 dbs_Org %<o% setNames(lapply(dbs, \(db) { #db <- dbs[[1L]] #db <- dbs[[2L]] #db <- dbs[[3L]] #db <- dbs[[4L]]
-  kol <- base::intersect(kol, colnames(db))
+  kol <- base::intersect(kols, colnames(db))
+  if (!length(kol)) { return() }
   tst <- vapply(kol, \(x) { length(unique(db[!as.character(db[[x]]) %in% c("", "NA"), x])) }, 1L)
   kol <- kol[order(tst, decreasing = TRUE)][1L]
   w <- which(db$`Potential contaminant` != "+")
   if (!length(w)) { return() }
-  org %<o% aggregate(w, list(db[w, kol]), length)
+  org <- aggregate(w, list(db[w, kol]), length)
   colnames(org) <- c("Organism", "Count")
   org <- org[org$Count == max(org$Count)[1L],]
   org$Source <- aggregate(db$Source[db[[kol]] %in% org$Organism], list(db[db[[kol]] %in% org$Organism, kol]), \(x) {
@@ -729,37 +726,41 @@ dbs_Org %<o% setNames(lapply(dbs, \(db) { #db <- dbs[[1L]] #db <- dbs[[2L]] #db 
 }), fastasTbl$Full[whFnd])
 tmp <- listMelt(fastasTbl$Full_list, fastasTbl$Full, c("Original", "Final"))
 dbs_Txt <- setNames(vapply(fastas_map$Actual, \(x) { #x <- fastas_map$Actual[[1L]]
-  m <- unique(c(x, tmp$Final[match(basename(x), basename(tmp$Original))]))
-  tbl <- do.call(rbind, c(dbs_Org[m]))
-  # tbl <- data.frame(Organism = c("Arabidopsis thaliana", "Arabidopsis thaliana", "Brassica oleracea", "Escherichia coli", "Arabidopsis thaliana", "Homo sapiens"),
-  #                   Count = c(10000L, 2000L, 5000L, 300L, 1500L, 25L),
-  #                   Source = c("UniprotKB", "UniprotKB", "UniprotKB", "UniprotKB", "TAIR", "UniprotKB"))
-  tbl <- aggregate(tbl$Count, list(tbl$Source, tbl$Organism), sum)
-  colnames(tbl) <- c("Source", "Organism", "Count")
-  tbl <- tbl[order(tbl$Organism),]
-  tbl <- tbl[order(tbl$Count, decreasing = TRUE),]
-  tbl <- tbl[order(tbl$Source),]
-  tbl1 <- aggregate(tbl[, c("Organism", "Count")], list(tbl$Source), list)
-  colnames(tbl1)[1L] <- "Source"
-  tbl1$charTst <- lapply(tbl1$Organism, \(y) {
-    (tolower(substr(y, 1L, 1L)) %in% c("a", "e", "i", "o", "u")) + 1L })
-  Txt <- vapply(1L:nrow(tbl1), \(y) { #y <- 1L #y <- 2L
-    org <- tbl1$Organism[[y]]
-    knt <- tbl1$Count[[y]]
-    tst <- tbl1$charTst[[y]]
-    l <- length(org)
-    if (l > 1L) {
-      org <- paste0(paste(org[1L:(l-1L)], collapse = ", "), " and ", org[l], " databases")
-      knt <- paste0(paste(knt[1L:(l-1L)], collapse = ", "), " and ", knt[l], " entries, resp.")
-    } else {
-      org <- paste0("a", c("", "n")[tst], " ", org, " database")
-      knt <- paste0(as.character(knt), " entr", c("y", "ies")[(knt > 1L)+1L])
-    }
-    return(paste0(org, " obtained from ", tbl1$Source[y], " (", knt, ")"))
-  }, "")
-  l <- length(Txt)
-  if (l > 1L) { Txt <- paste0(paste(Txt[1L:(l-1L)], collapse = ", "), " as well as ", Txt[l]) }
-  return(paste0(Txt, "."))
+  res <- try({
+    m <- unique(c(x, tmp$Final[match(basename(x), basename(tmp$Original))]))
+    tbl <- do.call(rbind, c(dbs_Org[m]))
+    # tbl <- data.frame(Organism = c("Arabidopsis thaliana", "Arabidopsis thaliana", "Brassica oleracea", "Escherichia coli", "Arabidopsis thaliana", "Homo sapiens"),
+    #                   Count = c(10000L, 2000L, 5000L, 300L, 1500L, 25L),
+    #                   Source = c("UniprotKB", "UniprotKB", "UniprotKB", "UniprotKB", "TAIR", "UniprotKB"))
+    tbl <- aggregate(tbl$Count, list(tbl$Source, tbl$Organism), sum)
+    colnames(tbl) <- c("Source", "Organism", "Count")
+    tbl <- tbl[order(tbl$Organism),]
+    tbl <- tbl[order(tbl$Count, decreasing = TRUE),]
+    tbl <- tbl[order(tbl$Source),]
+    tbl1 <- aggregate(tbl[, c("Organism", "Count")], list(tbl$Source), list)
+    colnames(tbl1)[1L] <- "Source"
+    tbl1$charTst <- lapply(tbl1$Organism, \(y) {
+      (tolower(substr(y, 1L, 1L)) %in% c("a", "e", "i", "o", "u")) + 1L })
+    Txt <- vapply(1L:nrow(tbl1), \(y) { #y <- 1L #y <- 2L
+      org <- tbl1$Organism[[y]]
+      knt <- as.character(tbl1$Count[[y]])
+      tst <- tbl1$charTst[[y]]
+      l <- length(org)
+      if (l > 1L) {
+        org <- paste0(paste(org[1L:(l-1L)], collapse = ", "), " and ", org[l], " databases")
+        knt <- paste0(paste(knt[1L:(l-1L)], collapse = ", "), " and ", knt[l], " entries, resp.")
+      } else {
+        org <- paste0("a", c("", "n")[tst], " ", org, " database")
+        knt <- paste0(knt, " entr", c("y", "ies")[(knt > 1L)+1L])
+      }
+      return(paste0(org, " obtained from ", tbl1$Source[y], " (", knt, ")"))
+    }, "")
+    l <- length(Txt)
+    if (l > 1L) { Txt <- paste0(paste(Txt[1L:(l-1L)], collapse = ", "), " as well as ", Txt[l]) }
+    paste0(Txt, ".")
+  }, silent = TRUE)
+  if (inherits(res, "try-error")) { res <- "TEMPLATE" }
+  return(res)
 }, ""), names(fastas_map$Actual))
 # Update MatMet_Search
 for (dir in names(MatMet_Search)) { #dir <- names(MatMet_Search)[1L]

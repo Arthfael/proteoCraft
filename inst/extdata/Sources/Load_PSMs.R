@@ -115,11 +115,12 @@ MatMet_Search %<o% setNames(lapply(1L:l_inDirs, \(x) {
 #cat(paste(unlist(MatMet_Search), collapse = "\n"), "\n")
 #  - Fastas
 fastas_map %<o% list(Original = setNames(lapply(searchOutputs, \(x) {
-  x$Fastas
+  normalizePath(x$Fastas, "/", FALSE)
 }), inDirs))
 orig_fastas <- fastas <- unique(unlist(fastas_map))
 w <- which(!file.exists(fastas))
 if (length(w)) {
+  fastas2 <- fastas
   dflt <- dbDir
   for (i in w) {
     cat(paste0(" - Fasta file ", fastas[i], " has been relocated since the search",
@@ -131,8 +132,9 @@ if (length(w)) {
                                     path = dflt,
                                     filter = "fasta file (*.fasta|*.fas|*.fa|*.faa|*.fasta.fas|*.txt)")
     }
-    fastas[i] <- tmp
+    fastas2[i] <- normalizePath(tmp, "/")
   }
+  fastas <- fastas2
 }
 fastas_map$Actual <- setNames(lapply(names(fastas_map$Original), \(nm) {
   fastas[match(fastas_map$Original[[nm]], orig_fastas)]

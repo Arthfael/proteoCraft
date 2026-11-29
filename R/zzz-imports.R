@@ -4,15 +4,11 @@
 .workflow_imports <- function() {
   annotate::filterGOByOntology
   annotate::getGOTerm
-  base64enc::base64decode
   Biobase::package.version
   Biobase::AnnotatedDataFrame
   Biobase::rowMax
   BiocGenerics::Ontology
   BiocGenerics::toTable
-  BiocManager::install
-  BiocManager::repositories
-  Biostrings::AAStringSetList
   bslib::navset_tab
   bslib::page_fluid
   cluster::clusGap
@@ -20,7 +16,6 @@
   coin::independence_test
   cowplot::get_legend
   devtools::install_git
-  devtools::install_github
   DT::DTOutput
   DT::renderDT
   DT::datatable
@@ -33,7 +28,6 @@
   fs::file_copy
   fs::dir_copy
   fs::file_move
-  ggh4x::facet_nested
   grateful::cite_packages
   gridExtra::arrangeGrob
   gridExtra::grid.arrange
@@ -66,7 +60,6 @@
   matrixStats::rowMins
   mgcv::gam
   mgcv::s
-  modeest::mlv
   MSnbase::MSnSet
   MSnbase::FeaturesOfInterest
   MSnbase::featureNames
@@ -78,14 +71,9 @@
   msqrob2::hypothesisTest
   MSstats::dataProcess
   MSstats::groupComparison
-  mzID::mzID
-  mzID::evidence
-  mzID::id
   pak::pak
-  pak::pkg_remove
   pkgload::load_all
   png::readPNG
-  prideR::get.ProjectSummary
   pROC::roc
   pROC::ggroc
   pRoloc::addMarkers
@@ -104,12 +92,9 @@
   pRoloc::svmClassification
   pRoloc::getPredictions
   pRoloc::pRolocmarkers
-  pwalign::pairwiseAlignment
   qvalue::pi0est
   qvalue::qvalue
   RColorBrewer::brewer.pal
-  RCurl::CFILE
-  RCurl::curlPerform
   RCy3::exportNetwork
   RCy3::cytoscapePing
   RCy3::closeSession
@@ -128,7 +113,6 @@
   reshape::melt.list
   reshape::cast
   reshape2::melt
-  rhdf5::h5read
   RJSONIO::toJSON
   rsvg::rsvg_png
   scattermore::geom_scattermore
@@ -141,8 +125,6 @@
   ssh::ssh_connect
   ssh::ssh_exec_wait
   ssh::scp_download
-  ssh::ssh_disconnect
-  ssh::scp_upload
   stringi::stri_join
   stringi::stri_replace_all_regex
   stringi::stri_opts_regex
@@ -153,7 +135,6 @@
   taxize::get_tsn
   taxize::children
   TeachingDemos::char2seed
-  truncdist::dtrunc
   vsn::justvsn
   vsn::meanSdPlot
 }
