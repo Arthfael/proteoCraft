@@ -121,7 +121,6 @@ Suggests:
     BiocManager,
     BiocParallel,
     Biostrings,
-    bit64,
     camprotR,
     clusterProfiler,
     DEqMS,
