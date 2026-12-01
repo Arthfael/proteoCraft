@@ -43,9 +43,9 @@ MQ.summary <- function(wd,
                        cl,
                        MQtxt = inDirs[SearchSoft == "MAXQUANT"]) {
   TESTING <- FALSE
-  #DefArg(MQ.summary); TESTING <- TRUE
-  #pg = PG; mods = setNames(Modifs$Mark, Modifs$"Full name"); raw.files = rawFiles; sc = sc
-  #pg = PG; mods = setNames(Modifs$Mark, Modifs$"Full name"); raw.files = rawFiles; sc = max(c(20L, round(length(rawFiles2)/length(Exp)))); save = "svg"
+  #DefArg(MQ.summary); TESTING <- TRUE; cl <- parClust; pg = PG; mods = setNames(Modifs$Mark, Modifs$"Full name"); raw.files = rawFiles
+  #sc = sc
+  #sc = max(c(20L, round(length(rawFiles2)/length(Exp)))); save = "svg"
   misFun <- if (TESTING) {
     # Note:
     # This is not a perfect alternative to missing but will work in most cases, unless x matches a function imported by a package 
@@ -438,11 +438,15 @@ MQ.summary <- function(wd,
                                        f1,
                                        raw = Raw,
                                        type = "bpc"), silent = TRUE)
-        if (!sum(c(inherits(tic, "try-error"),
-                   inherits(bpc, "try-error")))) {
+        tst <- c("tic" = !inherits(tic, "try-error"),
+                 "bpc" = !inherits(bpc, "try-error"))
+        if (any(tst)) {
+          chromtypes <- chromtypes[chromtypes%in% names(tst)[which(tst)]]
           for (chrmtp in names(chromtypes)) { #chrmtp <- names(chromtypes)[1L]
             temp <- get(chromtypes[chrmtp])
             temp <- plyr::rbind.fill(temp)
+            temp$"Raw file path" <- gsub_Rep("\\.[^.]+$", "",
+                                        gsub_Rep(".*/", "", temp$"Raw file path"))
             temp$"Raw file path" <- factor(temp$"Raw file path", levels = levels(rawFls))
             temp$Label <- signif(temp$"Retention time", 3L)
             winsz <- 0.25

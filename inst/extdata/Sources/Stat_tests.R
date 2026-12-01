@@ -597,16 +597,35 @@ if (length(whSingle)) {
       # Get two groups from the contrast
       A_ <- myContrasts$A_samples[[i]]
       B_ <- myContrasts$B_samples[[i]]
-      groups <- c(rep(0L, length(A_)), rep(1L, length(B_)))
+      if (Nested) {
+        wAB <- which(Exp.map$Ref.Sample.Aggregate %in% c(A_, B_))
+        tst <- aggregate(Exp.map$Ref.Sample.Aggregate[wAB], list(Exp.map$Replicate[wAB]), list)
+        tst$A_ <- lapply(tst$x, \(x) { base::intersect(x, A_) })
+        tst$B_ <- lapply(tst$x, \(x) { base::intersect(x, B_) })
+        tst <- unlist(tst[(lengths(tst$A_) == 1L) & (lengths(tst$B_) == 1L),])
+        A_ <- unlist(tst$A_)
+        B_ <- unlist(tst$B_)
+      }
+      l_A_ <- length(A_)
+      l_B_ <- length(B_)
+      groups <- c(rep(0L, l_A_), rep(1L, l_B_))
       A_k <- paste0(intRef, A_)
       B_k <- paste0(intRef, B_)
-      tst <- as.data.frame(sapply(list(A = A_k,
-                                       B = B_k), \(kol) {
-                                         apply(tmpData[, kol], 1L, \(x) { sum(is.finite(x)) }) >= 2L
-                                       }))
-      w <- which(rowSums(tst) == 2L)
+      if (Nested) {
+        tst <- as.data.frame(sapply(l_A_, \(i) {
+          apply(tmpData[, c(A_k[i], B_k[i])], 1L, \(x) { sum(is.finite(x)) }) == 2L
+        }))
+        w <- which(rowSums(tst) >= 2L)
+      } else {
+        tst <- as.data.frame(sapply(list(A = A_k,
+                                         B = B_k), \(kol) {
+                                           apply(tmpData[, kol], 1L, \(x) { sum(is.finite(x)) }) >= 2L
+                                         }))
+        w <- which(rowSums(tst) == 2L)
+      }
       return(ROTS::ROTS(data = tmpData[w, c(A_k, B_k)]/log10(2L),
                         groups = groups,
+                        paired = Nested,
                         B = 500L,
                         K = 500L,
                         seed = mySeed))

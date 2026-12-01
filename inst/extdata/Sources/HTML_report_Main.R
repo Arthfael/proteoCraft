@@ -112,7 +112,7 @@ if (runGSEA) {
 }
 #
 if (runRankAbundPlots) {
-  if (!exists("ggQuantLy")) { loadFun(backupFls["quantPlots"]) }
+  if (!exists("ggQuantLy")) { loadFun(backupFls["Ranked"]) }
 }
 #
 if (!exists("QC_plotLys")) { loadFun(backupFls["QC"]) }
@@ -573,7 +573,7 @@ R.utils::removeDirectory(paste0(wd, "/lib"), TRUE, FALSE)
 
 # Save the final materials and methods to a local file
 # ====================================================
-cat("Writing materials and methods template...\n")
+cat("Writing materials and methods file...\n")
 # - Update default values - commented, now this is controlled in how matmethTxt is initialized
 MatMetCalls$Texts$WetLab <- matmethTxt["Samples preparation"]
 MatMetCalls$Texts$LCMS <- matmethTxt["LC-MS/MS analysis"]

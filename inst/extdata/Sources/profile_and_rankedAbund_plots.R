@@ -112,8 +112,8 @@ if (runRankAbundPlots || runProfPlots) {
   colScale2 <- ggplot2::scale_colour_manual(name = "In list", values = myColors2)
   fillScale2 <- ggplot2::scale_fill_manual(name = "In list", values = myColors2)
   #
-  if (GO_filt && (!exists("GO_terms")) && file.exists(backupFls[["GO terms"]])) {
-    loadFun(backupFls[["GO terms"]])
+  if (GO_filt && (!exists("GO_terms")) && file.exists(backupFls["GO terms"])) {
+    loadFun(backupFls["GO terms"])
   }
   if (scrptType == "withReps") {
     PG_ref <- paste0("Mean ", prtRfRoot)
@@ -261,7 +261,7 @@ if (runRankAbundPlots || runProfPlots) {
                                    Pep = myPep$`Modified sequence`)
   myPep2 <- myPep2[, .(x = unique(Category)),
                    by = .(Group.1 = Pep)]
-  myPep2 <- data.table::as.data.frame(myPep2)
+  myPep2 <- as.data.frame(myPep2)
   myPep2$Peptidoform <- "darkgrey"
   w <- which(myPep2$x == "Contaminant")
   suppressWarnings(myPep2$Peptidoform[w] <- RColorBrewer::brewer.pal(min(c(length(w), 12L)), "Blues"))
@@ -367,7 +367,7 @@ if (runRankAbundPlots || runProfPlots) {
       w2 <- whAb[(samplesDF$type[whAb] == "pep") & (samplesDF$QuantType[whAb] == quantType) & (samplesDF$subtype[whAb] == "All")]
       ggQuantLy[[paste0("peptides ", quantType)]] <- setNames(tmPlots[w2], samplesDF$values[w2])
     }
-    saveFun(ggQuantLy, backupFls["quantPlots"])
+    saveFun(ggQuantLy, backupFls["Ranked"])
   }
   if (runProfPlots) {
     whPr <- 1L:nrow(samplesDF2)
@@ -387,6 +387,6 @@ if (runRankAbundPlots || runProfPlots) {
         ggProfLy[[paste0("peptides ", quantType)]] <- tmPlots[[w2]]        
       }
     }
-    saveFun(ggProfLy, backupFls["profilePlots"])
+    saveFun(ggProfLy, backupFls["Profile"])
   }
 }

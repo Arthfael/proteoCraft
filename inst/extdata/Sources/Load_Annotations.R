@@ -40,7 +40,7 @@ if (Annotate) {
       for (k in kols[w]) { x[[k]] <- strsplit(x[[k]], ";") }
       return(x)
     })
-    Parsed_annotations <- data.table::rbindlist(Parsed_annotations)
+    Parsed_annotations <- data.table::rbindlist(Parsed_annotations, fill = TRUE)
     kols <- base::setdiff(colnames(Parsed_annotations), c("ID", "Accession"))
     Parsed_annotations <- Parsed_annotations[order(Parsed_annotations$ID),] # May marginally speed up the next step...
     Parsed_annotations <- Parsed_annotations[, lapply(.SD, \(x) { paste(unique(unlist(x)), collapse = ";") }),

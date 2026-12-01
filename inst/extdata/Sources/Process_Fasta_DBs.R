@@ -698,7 +698,9 @@ dbs <- setNames(lapply(whFnd, \(i) { #i <- whFnd[1L] #i <- whFnd[2L]
   }
   tmp$"Protein of interest" <- (fastasTbl$Name[i] == "Proteins of interest.fasta")
   if ((!is.na(fastasTbl$Species[i])) && (!fastasTbl$Species[i] %in% c("mixed", "unknown"))) {
-    tmp$Organism_Full <- fastasTbl$Species[i]
+    w <- which(is.na(tmp$`Potential contaminant`) | (tmp$`Potential contaminant` != "+"))
+    tmp$Organism[w] <- fastasTbl$Species[i]
+    tmp$Organism_Full[w] <- fastasTbl$Species[i]
   }
   if (taxTst) {
     tmp$Taxonomy <- fastasTbl$Taxonomy[i]

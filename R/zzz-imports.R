@@ -16,6 +16,7 @@
   coin::independence_test
   cowplot::get_legend
   devtools::install_git
+  devtools::install_github
   DT::DTOutput
   DT::renderDT
   DT::datatable
@@ -72,6 +73,7 @@
   MSstats::dataProcess
   MSstats::groupComparison
   pak::pak
+  pak::pkg_remove
   pkgload::load_all
   png::readPNG
   pROC::roc
@@ -125,6 +127,8 @@
   ssh::ssh_connect
   ssh::ssh_exec_wait
   ssh::scp_download
+  ssh::ssh_disconnect
+  ssh::scp_upload
   stringi::stri_join
   stringi::stri_replace_all_regex
   stringi::stri_opts_regex
