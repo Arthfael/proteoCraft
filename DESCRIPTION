@@ -151,7 +151,7 @@ Remotes:
     JanMarvin/openxlsx2@v1.14,
     PRIDE-R/prideR,
     rformassspectrometry/PTMods
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2
 Config/testthat/edition: 3
 Contact: armel.nicolas@ista.ac.at
 Encoding: UTF-8
