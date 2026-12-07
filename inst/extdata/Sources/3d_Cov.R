@@ -1,5 +1,5 @@
 #### Code chunk - peptide tables for visualizing the coverage of proteins of interest in 3D using SCV
-if ((!is.null(prot.list))&&(length(prot.list))) {
+if ((!is.null(prot.list)) && length(prot.list)) {
   nCharLim <- 25
   # From https://stackoverflow.com/questions/52911812/check-if-url-exists-in-r
   valid_url <- \(url_in, t = 2L){
@@ -10,7 +10,7 @@ if ((!is.null(prot.list))&&(length(prot.list))) {
   }
   # Mods and their mass shifts
   SCV_PTMs <- TRUE
-  if ((!"Mass shift" %in% colnames(Modifs))||(sum(is.na(Modifs$`Mass shift`)))) {
+  if ((!"Mass shift" %in% colnames(Modifs)) || sum(is.na(Modifs$`Mass shift`))) {
     if (("UniMod" %in% colnames(Modifs)) && requireNamespace("PTMods")) {
       utils::data(modifications, package = "PTMods")
       UniMod <- modifications
@@ -49,7 +49,7 @@ if ((!is.null(prot.list))&&(length(prot.list))) {
                             list("Exp", "prVect", "intVect", "wd", "PDB_in_DB", "SCV_PTMs", "tmpDB", "Modifs", "valid_url",
                                  "modSq", "nCharLim"),
                             envir = environment())
-    tst3D <- parallel::parSapply(parClust, prot.list, \(plp) { #plp <- prot.list[1L]
+    cov3dPlots <- setNames(parallel::parLapply(parClust, prot.list, \(plp) { #plp <- prot.list[1L]
       #
       idMtch <- match(plp, tmpDB$"Protein ID")
       nm <- nm1 <- gsub("\\*", "STAR", gsub("/", "-", gsub(" - $", "", plp)))
@@ -118,18 +118,25 @@ if ((!is.null(prot.list))&&(length(prot.list))) {
         }, "")
       } else { seq2 <- gsub("[^A-Z]", "", seq2) }
       write(seq2, paste0(dir, "/SCV - observed peptides.txt"))
-      tst <- try(lapply(pdbFls, \(fl) { #fl <- pdbFls[1L]
-        lapply(names(intVect), \(x) { #i <- 1L; x <- names(intVect)[i] #i <- i+1L; x <- names(intVect)[i]
-          nm <- gsub(".*/|\\.pdb$", "", fl)
-          pth <- sub("\\.pdb$", paste0("_", cleanNms(x), ".html"), fl)
-          cov3D(fl, seq1, path = pth, ttl = nm, intensities = intVect[[x]][grs], display = FALSE)
-        })
-      }), silent = TRUE)
-      if (inherits(tst, "try.error")) { return(FALSE) } 
-      return(TRUE)
-    })
+      return(try({
+        setNames(lapply(pdbFls, \(fl) { #fl <- pdbFls[1L]
+          setNames(lapply(names(intVect), \(x) { #i <- 1L; x <- names(intVect)[i] #i <- i+1L; x <- names(intVect)[i]
+            nm <- gsub(".*/|\\.pdb$", "", fl)
+            pth <- sub("\\.pdb$", paste0("_", cleanNms(x), ".html"), fl)
+            cov3D(fl, seq1, path = pth, ttl = nm, intensities = intVect[[x]][grs], display = FALSE)
+          }), names(intVect))
+        }), sub("\\.pdb$", "", basename(pdbFls), ignore.case = TRUE))
+      }, silent = TRUE))
+    }), prot.list)
+    tstFun3d <- \(x) {
+      if (is.list(x)) { return(sum(vapply(x, tstFun3d, TRUE))) }
+      return(inherits(x, "plotly"))
+    }
+    tst3D <- vapply(cov3dPlots, tstFun3d, 1L) > 0L
+    cov3dPlots <- cov3dPlots[tst3D]
     # If this worked, we write a guide in the Coverage folder
     if (sum(tst3D)) {
+      saveFun(cov3dPlots, backupFls["3D coverage"])
       Guide <- c("Visualing protein coverage in 3D using SCV",
                  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
                  "",

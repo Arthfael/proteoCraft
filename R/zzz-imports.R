@@ -35,16 +35,13 @@
   htmltools::htmlEscape
   htmltools::browsable
   htmltools::save_html
-  igraph::simplify
+  htmltools::tags
   igraph::graph_from_data_frame
-  igraph::V
-  igraph::set_vertex_attr
+  igraph::vcount
   igraph::degree
   igraph::betweenness
-  igraph::vcount
   igraph::similarity
-  igraph::set_edge_attr
-  igraph::E
+  igraph::as_edgelist
   knitr::image_uri
   later::later
   limma::makeContrasts
@@ -97,16 +94,9 @@
   qvalue::pi0est
   qvalue::qvalue
   RColorBrewer::brewer.pal
+  RCy3::closeSession
   RCy3::exportNetwork
   RCy3::cytoscapePing
-  RCy3::closeSession
-  RCy3::createNetworkFromIgraph
-  RCy3::layoutNetwork
-  RCy3::setNodeColorMapping
-  RCy3::setNodeShapeDefault
-  RCy3::setNodeFontSizeDefault
-  RCy3::setNodeSizeMapping
-  RCy3::deleteAllNetworks
   renv::init
   renv::status
   renv::project

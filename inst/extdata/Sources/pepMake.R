@@ -102,11 +102,12 @@ ev$Length <- pep$Length[mtch]
 tmp <- data.table::data.table(mod = ev$"Modified sequence", Intensity = ev$Intensity)
 tmp$Intensity[!is.finite(tmp$Intensity)] <- NA_real_
 w2 <- which(ev[[mtchCol]] %in% unique(unlist(tmp_EM[tmp_EM$Use, mtchCol])))
-tmp2 <- copy(tmp)
-tmp2 <- tmp2[w2, .(Intensity = sum(Intensity, na.rm = TRUE)), by = .(mod)]
+tmp2 <- data.table::copy(tmp)
+tmp2 <- tmp2[w2, .(Intensity = sum(Intensity, na.rm = TRUE)),
+             by = .(mod)]
 pep$Intensity <- tmp2$Intensity[match(pep$"Modified sequence", tmp2$mod)]
 if (sum(!tmp_EM$Use) || (length(unique(ev[[mtchCol]])) > length(unique(unlist(tmp_EM[[mtchCol]]))))) {
-  tmp3 <- copy(tmp)
+  tmp3 <- data.table::copy(tmp)
   tmp3 <- tmp3[, .(Intensity = sum(Intensity, na.rm = TRUE)), by = .(mod)]
   pep$"Intensity (all samples including unused)" <- tmp3$Intensity[match(pep$"Modified sequence", tmp3$mod)]
 }

@@ -66,7 +66,7 @@ if (LocAnalysis) {
       kol2c <- paste0(pep.ref["Original"], rsa)
       tmp2[[kol2c]] <- 0
       w <- which(tmp2a$RSA == rsa)
-      tmp2b <- copy(tmp2a)
+      tmp2b <- data.table::copy(tmp2a)
       tmp2b <- tmp2b[w, .(x = sum(x)),
                      by = .(`Modified sequence`)]
       tmp2b <- as.data.frame(tmp2b)

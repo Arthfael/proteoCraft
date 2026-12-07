@@ -419,14 +419,15 @@ if (runPepper) {
   obj <- setNames(c("Original", "Pepper"), c("Before", "After"))
   call <- paste0(vapply(Exp, \(x) { paste0(x, " = sd(", x, ")") }, ""), collapse = ", ") # start building our call
   for (i in 1L:2L) {
-    tmp2 <- copy(tmp)
+    tmp2 <- data.table::copy(tmp)
     tmp2 <- data.table::dcast(tmp2, ModSeq + Proteins ~ Experiment, value.var = obj[i],
                               fun.aggregate = sum, na.rm = TRUE)
     tmp2 <- as.data.frame(tmp2)
     w <- which(tmp2[, Exp] == 0, arr.ind = TRUE)
     tmp2[, Exp][w] <- NA
     data.table::setDT(tmp2)
-    call2 <- paste0("tmp2 <- tmp2[, .(", call, "), by = .(Proteins = Proteins)]")
+    call2 <- paste0("tmp2 <- tmp2[, .(", call, "),
+                    by = .(Proteins = Proteins)]")
     eval(parse(text = call2), envir = .GlobalEnv)
     tmp2 <- as.data.frame(tmp2)
     assign(names(obj)[i], tmp2)

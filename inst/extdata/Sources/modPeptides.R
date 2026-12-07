@@ -1,4 +1,4 @@
-#### Code chunk - Modified peptides analysis
+#### Code chunk - Modified peptides analysis, replicates only
 if (scrptTypeFull == "withReps_PG_and_PTMs") {
   myIDcol <- "Leading proteins"
 }
@@ -54,7 +54,8 @@ if (exists("PTMstats") && nrow(PTMstats)) {
     PTMs_GO_enrich.dat <- list()
     PTMs_GO_enrich.FCRt <- list()
     PTMs_GO_enrich.tbl <- list()
-    ### Check that Cytoscape is installed and can run, then launch it.
+    ### Check that Cytoscape is installed and can run, then launch it
+    # (This is just an extra precaution, normally this should be checked by the top-level script before running this source)
     Src <- paste0(libPath, "/extdata/Sources/Cytoscape_init.R")
     #rstudioapi::documentOpen(Src)
     source(Src)

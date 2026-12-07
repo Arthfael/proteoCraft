@@ -596,6 +596,13 @@ make_prot_tab <- \(dflt = dfltProt,
   #    Coverage    # #            #
   #                # #            #
   ################## ##############
+  #################################
+  #                               #
+  #                               #
+  #          3d-coverage          #
+  #                               #
+  #                               #
+  #################################
   # Peptides table
   if (shiny) {
     shiny::tagList(shiny::tags$div(
@@ -615,6 +622,16 @@ make_prot_tab <- \(dflt = dfltProt,
                                       shinycssloaders::withSpinner(plotly::plotlyOutput("ratioPlot", height = plotHght)))
                       },
       ),
+      if (cov3d_ON) {
+        shiny::div(
+          shiny::fluidRow(shiny::column(3L,
+                                        shiny::selectInput("3Dcov_PDB", "", pdbs_, pdb_)),
+                          shiny::column(3L,
+                                        shiny::selectInput("3Dcov_smpl", "", smpls_, smpl_))),
+          shiny::fluidRow(shiny::column(12L,
+                                        shinycssloaders::withSpinner(plotly::plotlyOutput("3Dcov_Plot", height = plotHght))))
+        )
+      },
       shiny::br(),
       shiny::br(),
       shiny::tags$hr(style = "border-color: black;"),

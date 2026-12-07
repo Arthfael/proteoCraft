@@ -7,7 +7,6 @@
 # This seemed to be a problem of lazy evaluation of formulas.
 # To avoid the issue, do not use the "~column" formula notation but instead the "data$column" notation when mapping variables to columns in the data of each trace.
 #
-drawPlotly <- TRUE
 if ((!exists("plotLeatMaps")) || (!inherits(plotLeatMaps, "list"))) { plotLeatMaps <- list() }
 if ((!exists("heatMaps")) || (!inherits(heatMaps, "list"))) { heatMaps <- list() }
 if (!exists("clustDat")) {
@@ -19,7 +18,6 @@ if (!exists("clustDat")) {
     source(Src)
   }
 }
-#drawPlotly <- FALSE
 if (clustHtMp) {
   datNm <- base::intersect(c("ComBat",
                              "Filtered", # only for PG - because of limpa
@@ -662,7 +660,7 @@ if (clustHtMp) {
                                                                Height = 9L,
                                                                Units = "in")
         #
-        if (drawPlotly && (clustMode == "standard")) {
+        if (clustMode == "standard") {
           # Plotly version
           tempLy <- temp2a[w2a,]
           tempLy$Sample <- factor(tempLy$Sample, levels = smpls)
@@ -796,7 +794,8 @@ if (clustHtMp) {
                                            hovertext = clustDF$Cluster, hoverinfo = "text",
                                            type = "scatter", mode = "text",
                                            color = clustDF$Cluster,
-                                           marker = list(size = 5, showscale = FALSE))
+                                           marker = list(size = 5,
+                                                         showscale = FALSE))
           # Layout
           plotleatmap <- plotly::layout(plotleatmap, title = nm,
                                         xaxis = list(title = "Protein groups",
@@ -811,7 +810,8 @@ if (clustHtMp) {
                                              x = temp2c$Xmin, y = -1L,
                                              text = temp2c$Label, color = "red", inherit = FALSE,
                                              type = "scatter", mode = "markers", showlegend = FALSE,
-                                             marker = list(size = 5L, showscale = FALSE))
+                                             marker = list(size = 5L,
+                                                           showscale = FALSE))
           }
           if (addSCmarks) {
             temp2m$.markCol <- markColors[temp2m$`Compartment marker`]
@@ -823,7 +823,9 @@ if (clustHtMp) {
                                              inherit = FALSE,
                                              type = "scatter", mode = "markers", showlegend = FALSE,
                                              marker = list(color = temp2m$.markCol,
-                                                           size = temp2m$.size, showscale = FALSE, showlegend = FALSE))
+                                                           size = temp2m$.size,
+                                                           showscale = FALSE,
+                                                           showlegend = FALSE))
           }
           # Final edits to the plot
           plotleatmap$x$layout$xaxis$autorange <- TRUE

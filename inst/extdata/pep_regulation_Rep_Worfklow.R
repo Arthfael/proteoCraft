@@ -555,6 +555,19 @@ if (F.test) {
   }
 }
 
+# Initialize Cytoscape and its ClueGO plugin
+runClueGO <- runClueGO & CytoScape
+if (runClueGO) {
+  #CytoScape <- TRUE #You may need to reset this
+  Src <- paste0(libPath, "/extdata/Sources/Cytoscape_init.R")
+  #rstudioapi::documentOpen(Src)
+  source(Src)
+  #
+  Src <- paste0(libPath, "/extdata/Sources/ClueGO_init.R")
+  #rstudioapi::documentOpen(Src)
+  source(Src)
+}
+
 #### Code chunk - Modified peptides analysis
 modPepSrc <- paste0(libPath, "/extdata/Sources/modPeptides.R")
 #rstudioapi::documentOpen(modPepSrc)
@@ -562,6 +575,13 @@ source(modPepSrc)
 if (exists("GO_plot_ly")) {
   saveFun(GO_plot_ly, backupFls["GO plots"])
   rm(GO_plot_ly)
+}
+
+# Close Cytoscape
+if (runClueGO) {
+  Src <- paste0(libPath, "/extdata/Sources/Cytoscape_close.R")
+  #rstudioapi::documentOpen(Src)
+  source(Src)
 }
 
 #### Code chunk - Create output tables
