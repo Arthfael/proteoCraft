@@ -2,8 +2,7 @@
 #'
 #' @description 
 #' Wrapper function for utils::stack(), allowing much faster and efficient melting of simple lists, i.e. lists where each element is a 1-dimension vector.\cr
-#' This won't work on more complex lists. Or at least it will work, but unlike reshape::melt it will only output an L1 column, with the names of the 1st (top) level list.\cr
-#' Should be fairly easy to turn into a full melt function by recursive calls to itself if the input is a list of lists.\cr
+#' Supports nested lists through recursive calls, adding one column per list level. Each leaf element must be a one-dimensional atomic vector.\cr
 #' 
 #' @param List A list.
 #' @param Names Names to apply to each element, if missing. Can be convenient in case you want to preserve Name's original non-character data type (e.g. numeric).
@@ -11,10 +10,10 @@
 #' @param asDT Return a data.table? Logical, default = FALSE
 #' 
 #' @details
-#' This function allows much faster melting than reshape::melt.list(). However, it may only be used on "simple" lists, that is, lists where each element is a vector.
-#' 
+#' This function allows much faster melting than reshape::melt.list(). It supports nested lists through recursive calls, provided that each leaf element is a one-dimensional atomic vector.
+#'
 #' @returns
-#' A data.frame - or data.table is asDT = TRUE - with two columns. The default column names are "value" and "L1" as in classic melt(). The column order is inverted, i.e. "value" then "L1" - a stupid oversight, unfortunately changing this would be difficult now.
+#' A data.frame (or data.table if asDT = TRUE). The first column contains the values; subsequent columns identify the corresponding list elements at each nesting level. The default column names are "value", "L1", "L2", etc. Note that the value column comes first, unlike the usual ordering in classic reshape::melt().
 #' 
 #' @examples
 #' temp <- listMelt(strsplit(PG$"Protein IDs", ";"), PG$id, c("Protein accession", "PG id"))
@@ -23,35 +22,70 @@
 
 listMelt <- function(List,
                      Names,
-                     ColNames = c("value", "L1"),
-                     asDT = FALSE) {
+                     ColNames,
+                     asDT = FALSE,
+                     .depth = 0L) {
   #List <- prjcts
+  stopifnot(inherits(List, "list"),
+            is.logical(asDT),
+            length(asDT) == 1L,
+            !is.na(asDT))
   toInt <- FALSE
-  stopifnot(is.atomic(List) | inherits(List, "list"),
-            length(ColNames) == 2L,
-            is.logical(asDT), length(asDT) == 1L)
+  colTst <- !missing(ColNames)
+  if (.depth || (!colTst || is.null(ColNames) || (!length(ColNames)))) {
+    ColNames <- c("value", "L1")
+  }
+  #
   lL <- length(List)
-  w <- which(lengths(List) > 0L) # Filter necessary not only to avoid warning for empty elements ("In stack.default(List) : non-vector elements will be ignored")
-  # But also a bug which would cause improper names assignment if the list contains empty elements!!!
-  if (!missing(Names)) {
+  w <- which(lengths(List) > 0L) # Filter necessary to avoid not only warning for empty elements ("In stack.default(List) : non-vector elements will be ignored"),
+  # but also a bug which would cause improper names assignment if the list contains empty elements!!!
+  if (!length(w)) {
+    List <- data.frame(value = logical(0), L1 = character(0))
+    colnames(List) <- ColNames
+    if (asDT) { data.table::setDT(List) }
+    return(List)
+  }
+  nmsTst <- !missing(Names)
+  if (nmsTst) {
     stopifnot(length(Names) == lL)
     # Important to catch improper usage!!!
   } else {
     if (!is.null(names(List))) {
       Names <- names(List)
     } else {
-      Names <- as.character(1L:lL)
+      Names <- as.character(seq_along(List))
       toInt <- TRUE
     }
   }
   # if (length(Names) != lL) {
-  #   Names <- as.character(1L:lL)
+  #   Names <- as.character(seq_along(List))
   #   toInt <- TRUE
   # }
+  #
+  if (!all(vapply(List, \(x) { is.atomic(x) && is.null(dim(x)) }, TRUE))) {
+    if (.depth == 0L) { warning("listMelt: nested input list detected!") }
+    res <- lapply(seq_along(List), \(i) { #i <- 1L
+      x <- listMelt(List[[i]],
+                    .depth = .depth + 1L)
+      if (!is.null(x)) {
+        x[[paste0("L", .depth + 1L)]] <- Names[i]
+      }
+      return(x)
+    })
+    res <- do.call(plyr::rbind.fill, res)
+    if (colTst) { # Apply ColNames only if they are the argument values, not automatically-generated defaults 
+      stopifnot(length(ColNames) == ncol(res))
+      colnames(res) <- ColNames
+    }
+    if (asDT) { data.table::setDT(res) }
+    return(res)
+  }
+  #
   List <- setNames(List[w], as.character(w))
-  List <- setNames(lapply(List, unlist), names(List)) # Very unsafe!
+  #List <- setNames(lapply(List, unlist), names(List)) # Very unsafe! Dropped for now, let's see...
   List <- utils::stack(List)
   Names <- Names[w] # Do NOT forget that filter!
+  stopifnot(length(ColNames) == 2L)
   colnames(List) <- c(ColNames[1L], "ind")
   List$ind <- as.integer(List$ind)
   List[[ColNames[2L]]] <- Names[List$ind]

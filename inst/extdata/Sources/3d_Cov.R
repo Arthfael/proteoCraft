@@ -128,14 +128,18 @@ if ((!is.null(prot.list)) && length(prot.list)) {
         }), sub("\\.pdb$", "", basename(pdbFls), ignore.case = TRUE))
       }, silent = TRUE))
     }), prot.list)
-    tstFun3d <- \(x) {
-      if (is.list(x)) { return(sum(vapply(x, tstFun3d, TRUE))) }
-      return(inherits(x, "plotly"))
+    prune3d <- \(x) {
+      if (inherits(x, "plotly")) { return(x) }
+      if (is.list(x)) {
+        x <- lapply(x, prune3d)
+        x <- x[lengths(x) > 0L]
+        return(if (length(x)) { x } else { NULL })
+      }
+      return(NULL)
     }
-    tst3D <- vapply(cov3dPlots, tstFun3d, 1L) > 0L
-    cov3dPlots <- cov3dPlots[tst3D]
+    cov3dPlots <- prune3d(cov3dPlots)
     # If this worked, we write a guide in the Coverage folder
-    if (sum(tst3D)) {
+    if (length(cov3dPlots)) {
       saveFun(cov3dPlots, backupFls["3D coverage"])
       Guide <- c("Visualing protein coverage in 3D using SCV",
                  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",

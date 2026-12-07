@@ -32,16 +32,6 @@
   grateful::cite_packages
   gridExtra::arrangeGrob
   gridExtra::grid.arrange
-  htmltools::htmlEscape
-  htmltools::browsable
-  htmltools::save_html
-  htmltools::tags
-  igraph::graph_from_data_frame
-  igraph::vcount
-  igraph::degree
-  igraph::betweenness
-  igraph::similarity
-  igraph::as_edgelist
   knitr::image_uri
   later::later
   limma::makeContrasts

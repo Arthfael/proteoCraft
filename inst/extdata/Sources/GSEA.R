@@ -57,8 +57,8 @@ if (GSEAmode == "WGCNA") {
   isOK <- TRUE
 }
 
-if ((!exists("GSEA_plotly")) && file.exists(backupFile["GSEA"])) {
-  loadFun(backupFile["GSEA"])
+if ((!exists("GSEA_plotly")) && file.exists(backupFls["GSEA"])) {
+  loadFun(backupFls["GSEA"])
 }
 if (!exists("GSEA_plotly")) {
   GSEA_plotly <- list()
@@ -606,6 +606,6 @@ if (isOK) {
   #
 }
 cat("    - Saving results...\n")
-saveFun(GSEA_plotly, backupFile["GSEA"])
-#loadFun(backupFile["GSEA"])
+saveFun(GSEA_plotly, backupFls["GSEA"])
+#loadFun(backupFls["GSEA"])
 cat("    - Done!\n\n")

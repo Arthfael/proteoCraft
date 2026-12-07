@@ -98,51 +98,26 @@ if (Venn_ON) {
   Venn_ON <- exists("plotly_Venn") && ("Global, LFQ" %in% names(plotly_Venn))
 }
 #
-cov_ON <- exists("covPlots")
-if (!cov_ON) {
-  cov_ON <- file.exists(backupFls["Coverage"])
-  if (cov_ON) { loadFun(backupFls["Coverage"]) }
-}
-if (cov_ON) {
-  cov_ON <- length(covPlots) > 0L
-}
-#
-cov3d_ON <- exists("cov3dPlots")
-if (!cov3d_ON) {
-  cov3d_ON <- file.exists(backupFls["3D coverage"])
-  if (cov3d_ON) { loadFun(backupFls["3D coverage"]) }
-}
-if (cov3d_ON) {
-  tstFun3d <- \(x) {
-    if (is.list(x)) { return(sum(vapply(x, tstFun3d, TRUE))) }
-    return(inherits(x, "plotly"))
+cov_ON <- cov3D_ON <- FALSE
+if (prot.list.Cond) {
+  cov_ON <- exists("covPlots")
+  if (!cov_ON) {
+    cov_ON <- file.exists(backupFls["Coverage"])
+    if (cov_ON) { loadFun(backupFls["Coverage"]) }
   }
-  tst3D <- vapply(cov3dPlots, tstFun3d, 1L) > 0L
-  cov3dPlots <- cov3dPlots[tst3D]
-  cov3d_ON <- sum(tst3D)
-}
-if (cov3d_ON) {
-  # Possible values
-  cov3d_PDBs <- setNames(lapply(cov3dPlots, \(x) { names(cov3dPlots[[x]]) }), names(cov3dPlots))
-  cov3d_Smpls <- setNames(lapply(cov3dPlots, \(x) {
-    setNames(lapply(cov3d_PDBs[[x]], \(y) {
-      names(cov3dPlots[[x]][[y]])
-    }), cov3d_PDBs[[x]])
-  }), names(cov3dPlots))
-  # Dynamic nested defaults for when app running (to ensure memory of previous choices)
-  cov3d_dfltPDBs <- setNames(vapply(cov3d_PDBs, \(x) { names(cov3dPlots[[x]])[1L] }, ""), names(cov3dPlots))
-  cov3d_dfltSmpls <- setNames(lapply(cov3dPlots, \(x) {
-    setNames(vapply(cov3d_PDBs[[x]], \(y) {
-      names(cov3dPlots[[x]][[y]])[1L]
-    }, ""), cov3d_PDBs[[x]])
-  }), names(cov3dPlots))
-  # Absolute defaults for when initializing app
-  cov3d_dfltPDB <- cov3d_PDBs[[1L]][1L]
-  cov3d_dfltSmpl <- cov3d_Smpls[[1L]][[1L]][1L]
+  if (cov_ON) {
+    cov_ON <- length(covPlots) > 0L
+  }
+  #
+  cov3D_ON <- exists("cov3dPlots")
+  if (!cov3D_ON) {
+    cov3D_ON <- file.exists(backupFls["3D coverage"])
+    if (cov3D_ON) { loadFun(backupFls["3D coverage"]) }
+  }
 }
 #
 if (runGSEA) {
-  if (!exists("GSEA_plotly")) { loadFun(backupFile["GSEA"]) }
+  if (!exists("GSEA_plotly")) { loadFun(backupFls["GSEA"]) }
 }
 #
 if (runRankAbundPlots) {
@@ -181,14 +156,14 @@ if (length(PTMs)) {
 }
 nms <- myTabs
 if (prot.list.Cond) {
-  if (cov_ON || cov3d_ON) {
+  if (cov_ON || cov3D_ON) {
     allProt <- c()
-    if (cov3d_ON) {
-      allProt <- base::allProt(allProt,
-                               names(covPlots)[vapply(names(covPlots), \(x) { length(covPlots[[x]]$logInt) > 0L }, TRUE)])
+    if (cov_ON) {
+      allProt <- base::union(allProt,
+                             names(covPlots)[vapply(names(covPlots), \(x) { length(covPlots[[x]]$logInt) > 0L }, TRUE)])
     }  
-    if (cov3d_ON) {
-      allProt <- base::allProt(allProt, names(cov3dPlots))
+    if (cov3D_ON) {
+      allProt <- base::union(allProt, names(cov3dPlots))
     }
     dfltProt <- allProt[1L]
     nms <- base::union(nms, allProt)
@@ -215,6 +190,34 @@ if (length(nms_)) {
   if ("Dataset overview" %in% nms_) { allComments$"Dataset overview" <- dfltComment }
 }
 allComments %<o% allComments[nms]
+
+if (cov3d_ON) {
+  # Recursively keep only plotly leaves, dropping empty branches
+  prune3d <- \(x) {
+    if (inherits(x, "plotly")) { return(x) }
+    if (is.list(x)) {
+      x <- lapply(x, prune3d)
+      x <- x[lengths(x) > 0L]
+      return(if (length(x)) { x } else { NULL })
+    }
+    return(NULL)
+  }
+  cov3dPlots <- prune3d(cov3dPlots)
+  cov3d_ON <- length(cov3dPlots) > 0L
+}
+if (cov3d_ON) {
+  # Possible values
+  cov3d_PDBs <- lapply(cov3dPlots, names) # prot -> PDBs
+  cov3d_Smpls <- lapply(cov3dPlots, \(x) { lapply(x, names) }) # prot -> PDB -> samples
+  # Per-protein / per-PDB defaults (the app updates these to remember choices)
+  cov3d_dfltPDBs <- vapply(cov3d_PDBs, `[`, "", 1L)
+  cov3d_dfltSmpls <- lapply(cov3d_Smpls, \(x) { vapply(x, `[`, "", 1L) })
+  # Absolute defaults at app start: relative to the default protein if it has 3D data
+  cov3d_dfltProt <- if (length(dfltProt) && (dfltProt[1L] %in% names(cov3dPlots))) { dfltProt[1L] } else { names(cov3dPlots)[1L] }
+  cov3d_dfltPDB <- cov3d_dfltPDBs[[cov3d_dfltProt]]
+  cov3d_dfltSmpl <- cov3d_dfltSmpls[[cov3d_dfltProt]][[cov3d_dfltPDB]]
+}
+
 
 if (runRankAbundPlots) {
   quantLst <- setNames(lapply(names(ggQuantLy), \(tp) { names(ggQuantLy[[tp]]) }), names(ggQuantLy))
@@ -282,15 +285,12 @@ sectionFiles <- vapply(sections, `[[`, "", "file")   # named vector: label -> fu
 #    (this calls your real make_*_tab / make_*_ui functions with shiny = FALSE,
 #    tables = FALSE)
 # =============================================================================
-make_nav_bar <- \(current_label) { #current_label <- sec$label
-  # One row per group; a row with no items renders nothing (e.g. no "Proteins
-  # of interest" row-1 entry when prot.list.Cond is FALSE).
-  nav_row <- \(label, items, itemTexts) {
-    if (!length(label)) { return(NULL) }
-    if (missing(itemTexts)) { itemTexts <- items }
+make_nav_bar <- \(current_label) {
+  nav_row <- \(label, items, itemTexts = items) {
+    if (!length(items)) { return(NULL) }   # empty row renders nothing
     shiny::tags$div(style = "margin-bottom:6px;",
                     if (nzchar(label)) { shiny::tags$strong(label) },
-                    lapply(1L:length(items), \(i) { #i <- 1L
+                    lapply(seq_along(items), \(i) {
                       itm <- items[i]
                       txt <- itemTexts[i]
                       fn <- basename(sections[[itm]]$file)
@@ -303,29 +303,21 @@ make_nav_bar <- \(current_label) { #current_label <- sec$label
   }
   allLbls <- names(sections)
   types <- vapply(sections, `[[`, "", "type")
-  # Row 1: the fixed, un-labelled set -- order matters more than lookup speed here.
+  # Plain contrast name (no "Ptm: " prefix) used as the link text in PTM rows
+  secKeys <- vapply(sections, \(sec) { if (is.null(sec$key)) NA_character_ else as.character(sec$key) }, "")
   topOrder <- c("Dataset Overview", "QC", "Proteins of interest", "Materials & Methods")
   topLbls <- base::intersect(topOrder, allLbls[types %in% c("summary", "qc", "proteins", "matmeth")])
   sampleLbls <- allLbls[types == "sample"]
-  ptmTypes <- base::setdiff(unique(types), c("summary", "sample", "contrast", "proteins", "qc", "matmeth"))
   contrastLbls <- allLbls[types == "contrast"]
-  contrastLbls2 <- lapply(sections, \(sec){
-    if ("key" %in% names(sec)) { return(sec$key) }
-    return()
-  })
-  # Any type that isn't one of the six fixed kinds is a PTM name (see sections
-  # construction above); unique() preserves the PTMs' original order since the
-  # sections loop nests PTM outside contrast.
+  ptmTypes <- base::setdiff(unique(types), c("summary", "sample", "contrast", "proteins", "qc", "matmeth"))
   shiny::tags$nav(style = "padding:10px 0 16px 0; border-bottom:1px solid #ddd; margin-bottom:20px;",
                   nav_row("", topLbls),
-                  nav_row(paste0("Sample", c(" group", "")[(scrptType == "noReps")+1L], "s: "),
-                          sampleLbls),
-                  if (length(contrastLbls)) {
-                    nav_row(paste0(c("C", "Protein group c"), "ontrasts: ")[(length(ptmTypes) > 0L)+1L],
-                            contrastLbls)
-                  },
-                  lapply(ptmTypes, \(ptm) { nav_row(paste0(ptm, " contrasts: "), allLbls[types == ptm],
-                                                    contrastLbls2[types == ptm]) }))
+                  nav_row(paste0("Sample", c(" group", "")[(scrptType == "noReps")+1L], "s: "), sampleLbls),
+                  nav_row(paste0(c("C", "Protein group c"), "ontrasts: ")[(length(ptmTypes) > 0L)+1L], contrastLbls),
+                  lapply(ptmTypes, \(ptm) {
+                    w <- which(types == ptm)
+                    nav_row(paste0(ptm, " contrasts: "), allLbls[w], secKeys[w])
+                  }))
 }
 # Re-run of the same "reset <select data-default> on load" defensive script the original single-file export used.
 select_default_script <- shiny::tags$script(shiny::HTML(
@@ -443,58 +435,35 @@ server <- \(input, output, session) {
     COV3D_PDB_dflts <- shiny::reactiveVal(cov3d_dfltPDBs)
     COV3D_SMPL_dflts <- shiny::reactiveVal(cov3d_dfltSmpls)
     #
-    make3DcovPlot <- \(reactive = TRUE) {
-      if (reactive) {
-        prt_ <- MYPROT()
-        pdb_ <- COV3D_PDB()
-        smpl_ <- COV3D_SMPL()
-      } else {
-        prt_ <- dfltProt
-        pdb_ <- cov3d_dfltPDB
-        smpl_ <- cov3d_dfltSmpl
+    output$cov3D_Plot <- plotly::renderPlotly({
+      p <- cov3dPlots[[MYPROT()]][[COV3D_PDB()]][[COV3D_SMPL()]]
+      if (is.null(p)) {
+        p <- plotly::plot_ly(type = "scatter", mode = "markers") |>
+          plotly::layout(xaxis = list(visible = FALSE), yaxis = list(visible = FALSE),
+                         annotations = list(list(text = "No 3D coverage for this selection",
+                                                 x = 0.5, y = 0.5, xref = "paper", yref = "paper", showarrow = FALSE)))
       }
-      plotly::renderPlotly(cov3dPlots[[prt_]][[pdb_]][[smpl_]])
-    }
-    output$cov3D_Plot <- make3DcovPlot(FALSE)
-    #
-    # 3D coverage event observers
-    observeEvent(input$cov3D_PDB, {
-      prt <- MYPROT()
-      pdbNow <- COV3D_PDB()
-      pdbNew <- input$cov3D_PDB
-      if (pdbNew != pdbNow) {
-        tmp <- COV3D_PDB_dflts()
-        tmp[prt] <- pdbNew
-        COV3D_PDB_dflts(tmp)
-        smplNow <- input$cov3D_smpl
-        smplsNow <- sort(cov3d_Smpls[[prt]][[pdbNow]])
-        smplsNew <- sort(cov3d_Smpls[[prt]][[pdbNew]])
-        tst <- c(!smplNow %in% smplsNew,
-                 !identical(smplsNew, smplsNow))
-        if (tst[1L]) {
-          COV3D_SMPL(COV3D_SMPL_dflts()[[prt]][pdbNew]) # We update the value, not the default (since we selected a PDB, not a sample)
-        }
-        if (any(tst)) { # Only update the select input if necessary
-          shiny::updateSelectInput(inputId = "cov3D_smpl",
-                                   choice = smplsNew,
-                                   selected = COV3D_SMPL())
-        }
-        COV3D_PDB(input$cov3D_PDB)
-        output$cov3D_Plot <- make3DcovPlot()
-      }
+      return(p)
     })
-    observeEvent(input$cov3D_smpl, {
+    shiny::observeEvent(input$cov3D_PDB, {
       prt <- MYPROT()
-      pdb <- COV3D_PDB()
-      smplNow <- COV3D_SMPL()
-      smplNew <- input$cov3D_smpl
-      if (smplNew != smplNow) { # Only update if necessary
-        COV3D_SMPL(smplNew)
-        tmp <- COV3D_SMPL_dflts()
-        tmp[[prt]][pdb] <- smplNew
-        COV3D_SMPL_dflts(tmp)
-        output$cov3D_Plot <- make3DcovPlot()  
-      }
+      pdb <- input$cov3D_PDB
+      if (is.null(pdb) || (!prt %in% names(cov3dPlots)) || (!pdb %in% cov3d_PDBs[[prt]])
+          || identical(pdb, COV3D_PDB())) { return() }
+      tmp <- COV3D_PDB_dflts(); tmp[[prt]] <- pdb; COV3D_PDB_dflts(tmp)
+      smpl <- COV3D_SMPL_dflts()[[prt]][[pdb]]
+      COV3D_PDB(pdb); COV3D_SMPL(smpl)
+      shiny::updateSelectInput(session,
+                               "cov3D_smpl",
+                               choices = cov3d_Smpls[[prt]][[pdb]],
+                               selected = smpl)
+    })
+    shiny::observeEvent(input$cov3D_smpl, {
+      prt <- MYPROT(); pdb <- COV3D_PDB(); smpl <- input$cov3D_smpl
+      if (is.null(smpl) || (!prt %in% names(cov3dPlots)) || (!smpl %in% cov3d_Smpls[[prt]][[pdb]])
+          || identical(smpl, COV3D_SMPL())) { return() }
+      tmp <- COV3D_SMPL_dflts(); tmp[[prt]][[pdb]] <- smpl; COV3D_SMPL_dflts(tmp)
+      COV3D_SMPL(smpl)
     })
   }
   #
@@ -602,40 +571,27 @@ server <- \(input, output, session) {
     if (peptidoTst) {
       output$protPep <- shiny::renderUI({ make_smpl_tbl_ui(tab = "All peptidoforms", filt = MYPROT()) })
     }
-    if ((cov_ON || cov3d_ON) && (length(allProt) > 1L)) {
+    if ((cov_ON || cov3D_ON) && (length(allProt) > 1L)) {
       shiny::observeEvent(input$myProtein, {
-        prtNow <- MYPROT()
         prtNew <- input$myProtein
-        if (prtNew != prtNow) {
-          pdbNow <- COV3D_PDB()
-          pdbsNow <- sort(cov3d_PDBs[[prtNow]])
-          pdbsNew <- sort(cov3d_PDBs[[prtNew]])
-          tst1 <- c(!pdbNow %in% pdbsNew,
-                    !identical(pdbsNew, pdbsNow))
-          if (tst1[1L]) {
-            COV3D_PDB(COV3D_PDB_dflts()[prtNew]) # We update the value, not the default (since we selected a PDB, not a sample)
+        if (prtNew == MYPROT()) { return() }
+        MYPROT(prtNew)
+        if (cov3d_ON) {
+          has3d <- prtNew %in% names(cov3dPlots)
+          shinyjs::toggle("cov3D_ui", condition = has3d)
+          if (has3d) {
+            pdb <- COV3D_PDB_dflts()[[prtNew]]
+            smpl <- COV3D_SMPL_dflts()[[prtNew]][[pdb]]
+            COV3D_PDB(pdb); COV3D_SMPL(smpl)
+            shiny::updateSelectInput(session,
+                                     "cov3D_PDB",
+                                     choices = cov3d_PDBs[[prtNew]],
+                                     selected = pdb)
+            shiny::updateSelectInput(session,
+                                     "cov3D_smpl",
+                                     choices = cov3d_Smpls[[prtNew]][[pdb]],
+                                     selected = smpl)
           }
-          if (any(tst1)) { # Only update the select input if necessary
-            shiny::updateSelectInput(inputId = "cov3D_PDB",
-                                     choice = pdbsNew,
-                                     selected = COV3D_PDB())
-          }
-          #
-          smplNow <- COV3D_SMPL()
-          smplsNow <- sort(cov3d_PDBs[[prtNow]][[COV3D_PDB()]])
-          smplsNew <- sort(cov3d_PDBs[[prtNew]][[COV3D_PDB()]])
-          tst1 <- c(!smplNow %in% smplsNew,
-                    !identical(smplsNew, smplsNow))
-          if (tst1[1L]) {
-            COV3D_SMPL(COV3D_SMPL_dflts()[[prtNew]][COV3D_PDB()]) # We update the value, not the default (since we selected a PDB, not a sample)
-          }
-          if (any(tst1)) { # Only update the select input if necessary
-            shiny::updateSelectInput(inputId = "cov3D_Smpl",
-                                     choice = smplsNew,
-                                     selected = COV3D_SMPL())
-          }
-          output$cov3D_Plot <- make3DcovPlot()
-          MYPROT(prtNew)
         }
       })
     }

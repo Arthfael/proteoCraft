@@ -318,7 +318,7 @@ make_ctrst_tbl_ui <- \(contr, #contr <- myContrasts$Contrast[1L] #contr <- myCon
   // Sort prefixes longest-first, so more specific matches win
   const entries = Object.entries(tips).sort(([a], [b]) => b.length - a.length);
   api.columns().every(function(i) {
-    const header = api.shiny::column(i).header();
+    const header = api.column(i).header();
     const colName = header.textContent.trim();
     for (const [prefix, helpText] of entries) {
       if (colName.startsWith(prefix)) {
@@ -546,7 +546,7 @@ make_smpl_tbl_ui <- \(exp, #exp <- Exp[1L] #exp <- Exp[2L] #exp <- smplGrps[1L]
   // Sort prefixes longest-first, so more specific matches win
   const entries = Object.entries(tips).sort(([a], [b]) => b.length - a.length);
   api.columns().every(function(i) {
-    const header = api.shiny::column(i).header();
+    const header = api.column(i).header();
     const colName = header.textContent.trim();
     for (const [prefix, helpText] of entries) {
       if (colName.startsWith(prefix)) {
@@ -579,31 +579,14 @@ make_prot_tab <- \(dflt = dfltProt,
   if (missing(tables)) { tables <- !shiny }
   myCol <- tolower(viridis::viridis(6L, alpha = 0.2)[4L])
   myExp <- if (scrptType == "noReps") { Exp } else { setNames(smplGrps, NULL) }
-  # - show:
-  # Proteins tab
-  #################################
-  #     dropdown for protein      #
-  #################################
-  # ->
-  #################################
-  #      comment for protein      #
-  #################################
-  ################## ##############
-  #samples dropdown# #            #
-  ################## #            #
-  ################## #   Ratios   #
-  #                # #    plot    #
-  #    Coverage    # #            #
-  #                # #            #
-  ################## ##############
-  #################################
-  #                               #
-  #                               #
-  #          3d-coverage          #
-  #                               #
-  #                               #
-  #################################
-  # Peptides table
+  prots3d <- if (cov3d_ON) { base::intersect(prots, names(cov3dPlots)) } else { character(0L) }
+  tst3d <- length(prots3d) > 0L
+  dflt3d <- tst3d && (dflt %in% prots3d) # Does the default protein have 3D data?
+  if (tst3d) {
+    prt0 <- if (dflt3d) { dflt } else { prots3d[1L] }
+    pdbs0 <- names(cov3dPlots[[prt0]])
+    smpls0 <- names(cov3dPlots[[prt0]][[1L]])
+  }
   if (shiny) {
     shiny::tagList(shiny::tags$div(
       if (prot.list.Cond && (length(prots) > 1L)) {
@@ -614,7 +597,7 @@ make_prot_tab <- \(dflt = dfltProt,
       shiny::br(),
       shiny::fluidRow(shiny::column(6L,
                                     if (length(myExp) > 1L) {
-                                      shiny::selectInput("mySample", "", myExp, myExp[1L]) 
+                                      shiny::selectInput("mySample", "", myExp, myExp[1L])
                                     },
                                     shinycssloaders::withSpinner(plotly::plotlyOutput("coverPlot", height = plotHght))),
                       if (scrptType == "noReps") {
@@ -622,15 +605,13 @@ make_prot_tab <- \(dflt = dfltProt,
                                       shinycssloaders::withSpinner(plotly::plotlyOutput("ratioPlot", height = plotHght)))
                       },
       ),
-      if (cov3d_ON) {
-        shiny::div(
-          shiny::fluidRow(shiny::column(3L,
-                                        shiny::selectInput("3Dcov_PDB", "", pdbs_, pdb_)),
-                          shiny::column(3L,
-                                        shiny::selectInput("3Dcov_smpl", "", smpls_, smpl_))),
-          shiny::fluidRow(shiny::column(12L,
-                                        shinycssloaders::withSpinner(plotly::plotlyOutput("3Dcov_Plot", height = plotHght))))
-        )
+      if (tst3d) {
+        shiny::div(id = "cov3D_ui",
+                   style = if (dflt3d) { "display: block;" } else { "display: none;" },
+                   shiny::fluidRow(shiny::column(3L, shiny::selectInput("cov3D_PDB", "", pdbs0, cov3d_dfltPDB)),
+                                   shiny::column(3L, shiny::selectInput("cov3D_smpl", "", cov3d_Smpls[[prt0]][[cov3d_dfltPDB]], cov3d_dfltSmpl))),
+                   shiny::fluidRow(shiny::column(12L,
+                                                 shinycssloaders::withSpinner(plotly::plotlyOutput("cov3D_Plot", height = plotHght)))))
       },
       shiny::br(),
       shiny::br(),
@@ -640,6 +621,7 @@ make_prot_tab <- \(dflt = dfltProt,
       style = paste0("background: ", myCol, ";")))
   } else {
     ## Coverage plots ###################################################
+    cov_plots <- NULL
     if (cov_ON) {
       dfltExp <- myExp[1L]
       exp2smpl <- listMelt(lapply(prots, \(pr) { myExp }), prots, ColNames = c("Sample", "Protein"))
@@ -654,6 +636,41 @@ make_prot_tab <- \(dflt = dfltProt,
                         fix_plotly_sizing(covPlots[[pr]]$logInt[[exp]]))
       })
     }
+    ## 3D coverage plots ################################################
+    # One hidden div per protein x PDB x sample, ids use indices (names may contain odd characters).
+    # Dropdown options and remembered choices are handled in JS from cov3dTree.
+    cov3d_plots <- NULL
+    cov3dTree <- "[]"
+    if (tst3d) {
+      px3d <- as.integer(sub("px$", "", plotHght))
+      cov3dTree <- jsonlite::toJSON(lapply(prots, \(pr) {
+        if (!pr %in% prots3d) { return(list(pdbs = list())) }
+        list(pdbs = unname(lapply(names(cov3dPlots[[pr]]), \(pdb) {
+          list(name = pdb, smpls = as.list(names(cov3dPlots[[pr]][[pdb]])))
+        })))
+      }), auto_unbox = TRUE)
+      combos <- do.call(rbind, lapply(seq_along(prots), \(i) {
+        pr <- prots[i]
+        if (!pr %in% prots3d) { return(NULL) }
+        do.call(rbind, lapply(seq_along(cov3dPlots[[pr]]), \(j) {
+          data.frame(i = i, j = j, k = seq_along(cov3dPlots[[pr]][[j]]))
+        }))
+      }))
+      i0 <- match(dflt, prots)
+      cov3d_plots <- lapply(1L:nrow(combos), \(r) {
+        i <- combos$i[r]; j <- combos$j[r]; k <- combos$k[r]
+        p <- cov3dPlots[[prots[i]]][[j]][[k]]
+        # No fix_plotly_sizing() here: it forces 2D axis autorange, which is wrong for 3D scenes
+        p$sizingPolicy$browser$fill <- FALSE
+        p$height <- px3d
+        shiny::tags$div(id = paste0("plot3d_", i, "_", j, "_", k),
+                        style = paste("width: 100%; display: ",
+                                      if (dflt3d && (i == i0) && (j == 1L) && (k == 1L)) { "block" } else { "none" },
+                                      ";"),
+                        class = "plot-container",
+                        p)
+      })
+    }
     ## Ratio plots ######################################################
     ratio_plots_ui <- NULL
     if (rat_ON) {
@@ -662,24 +679,19 @@ make_prot_tab <- \(dflt = dfltProt,
         ratio_plots_ui <- lapply(prots2, \(pr) {
           shiny::tags$div(id = paste0("rat_", pr),
                           style = paste("width: 100%; display: ",
-                                        if (pr == dflt) { "block" } else { "display" },
+                                        if (pr == dflt) { "block" } else { "none" },
                                         ";"),
                           class = "plot-container",
                           fix_plotly_sizing(ratioPlots[[pr]]))
         })
       }
     }
-    #
     ## Comments #########################################################
     prot_comments <- allComments[prots]
     prComments <- lapply(prots, \(pr) {
-      make_comment_ui(pr,
-                      FALSE,
-                      prot_comments,
-                      pr == dflt)
+      make_comment_ui(pr, FALSE, prot_comments, pr == dflt)
     })
-    #
-    ## Peptide tables  ##################################################
+    ## Peptide tables ##################################################
     if (tables && peptidoTst) {
       pepTables <- lapply(prots, \(pr) {
         m <- match(pr, prots)
@@ -693,22 +705,14 @@ make_prot_tab <- \(dflt = dfltProt,
     shiny::tagList(shiny::tags$div(
       if (length(prots) > 1L) {
         shiny::fluidRow(shiny::column(12L,
-                                      make_select_tag("myProtein",
-                                                      "",
-                                                      "myProtein",
-                                                      prots,
-                                                      dflt),
+                                      make_select_tag("myProtein", "", "myProtein", prots, dflt),
                                       shiny::br()))
       },
       prComments,
       shiny::br(),
       shiny::fluidRow(shiny::column(6L,
                                     if (length(myExp) > 1L) {
-                                      make_select_tag("mySample",
-                                                      "",
-                                                      "mySample",
-                                                      myExp,
-                                                      myExp[1L])
+                                      make_select_tag("mySample", "", "mySample", myExp, myExp[1L])
                                     },
                                     shiny::br(),
                                     cov_plots),
@@ -716,6 +720,14 @@ make_prot_tab <- \(dflt = dfltProt,
                         shiny::column(6L, ratio_plots_ui)
                       },
       ),
+      if (tst3d) {
+        shiny::div(id = "cov3D_ui",
+                   style = if (dflt3d) { "display: block;" } else { "display: none;" },
+                   shiny::br(),
+                   shiny::fluidRow(shiny::column(3L, make_select_tag("cov3D_PDB", "", "cov3D_PDB", pdbs0, pdbs0[1L])),
+                                   shiny::column(3L, make_select_tag("cov3D_smpl", "", "cov3D_smpl", smpls0, smpls0[1L]))),
+                   shiny::fluidRow(shiny::column(12L, cov3d_plots)))
+      },
       shiny::br(),
       shiny::br(),
       shiny::tags$hr(style = "border-color: black;"),
@@ -724,65 +736,88 @@ make_prot_tab <- \(dflt = dfltProt,
   const protEl = document.getElementById('myProtein');
   const sampleEl = document.getElementById('mySample');
   const singleSample = ",
-                                            jsonlite::toJSON(if (length(Exp) == 1L) { myExp[1L] } else { NULL },
-                                                             auto_unbox = TRUE),
+                                            jsonlite::toJSON(if (length(Exp) == 1L) { myExp[1L] } else { NULL }, auto_unbox = TRUE),
                                             ";
-  // Nothing useful to update if there isn't even a protein
-  if (!protEl) {
-    return;
-  }
+  if (!protEl) { return; }
   const prot = protEl.value;
   const ind = protEl.selectedIndex + 1;
-  // If there is no sample selector, use the single sample
-  // encoded by the first/only option, if available.
   const sample = sampleEl ? sampleEl.value : singleSample;
-  const comm = 'prComment_' + ind;
-  document.querySelectorAll('[id^=\"cov_\"]').forEach(function(el) {
-    el.style.display = 'none';
-  });
+  const comm = 'comment_' + ind;
+  document.querySelectorAll('[id^=\"cov_\"]').forEach(function(el) { el.style.display = 'none'; });
   if (sample !== null) {
     const cov = document.getElementById('cov_' + prot + '_' + sample);
-    if (cov) {
-      cov.style.display = 'block';
-    }
+    if (cov) { cov.style.display = 'block'; }
   }
-  document.querySelectorAll('[id^=\"pepTable_\"]').forEach(function(el) {
-    el.style.display = 'none';
-  });
+  document.querySelectorAll('[id^=\"pepTable_\"]').forEach(function(el) { el.style.display = 'none'; });
   const pepTblID = document.getElementById('pepTable_' + ind);
-  if (pepTblID) {
-    pepTblID.style.width = '100%';
-    pepTblID.style.display = 'block';
-  }
-  document.querySelectorAll('[id^=\"rat_\"]').forEach(function(el) {
-    el.style.display = 'none';
-  });
+  if (pepTblID) { pepTblID.style.width = '100%'; pepTblID.style.display = 'block'; }
+  document.querySelectorAll('[id^=\"rat_\"]').forEach(function(el) { el.style.display = 'none'; });
   const rat = document.getElementById('rat_' + prot);
-  if (rat) {
-    rat.style.display = 'block';
-  }
-  document.querySelectorAll('[id^=\"prComment_\"]').forEach(function(el) {
-    el.style.display = 'none';
-  });
+  if (rat) { rat.style.display = 'block'; }
+  document.querySelectorAll('[id^=\"comment_\"]').forEach(function(el) { el.style.display = 'none'; });
   const comment = document.getElementById(comm);
-  if (comment) {
-    comment.style.display = 'block';
-    comment.style.whiteSpace = 'pre-wrap';
-    comment.style.padding = '10px';
-  }
+  if (comment) { comment.style.display = 'block'; comment.style.whiteSpace = 'pre-wrap'; comment.style.padding = '10px'; }
+  if (typeof update3Dcov === 'function') { update3Dcov('prot'); }
   window.dispatchEvent(new Event('resize'));
 }
 const mySample = document.getElementById('mySample');
-if (mySample) {
-  mySample.addEventListener('change', updateProteinTab);
-}
+if (mySample) { mySample.addEventListener('change', updateProteinTab); }
 const myProt = document.getElementById('myProtein');
-if (myProt) {
-  myProt.addEventListener('change', updateProteinTab);
-}
+if (myProt) { myProt.addEventListener('change', updateProteinTab); }
 "))),
-      shiny::br(),
-      style = paste0("background: ", myCol, ";")))
+      if (tst3d) {
+        shiny::tags$script(shiny::HTML(paste0("const cov3dTree = ", cov3dTree, ";
+const cov3dMemPdb = {};   // protein index -> remembered PDB index
+const cov3dMemSmpl = {};  // 'p_j' -> remembered sample index
+function cov3dFill(sel, values, idx) {
+  sel.innerHTML = '';
+  values.forEach(function(v, i) {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v;
+    if (i === idx) { o.selected = true; }
+    sel.appendChild(o);
+  });
+}
+function update3Dcov(level) {
+  const box = document.getElementById('cov3D_ui');
+  const pdbEl = document.getElementById('cov3D_PDB');
+  const smplEl = document.getElementById('cov3D_smpl');
+  if (!box || !pdbEl || !smplEl) { return; }
+  const protEl = document.getElementById('myProtein');
+  const p = protEl ? protEl.selectedIndex : 0;
+  document.querySelectorAll(\"[id^='plot3d_']\").forEach(function(el) { el.style.display = 'none'; });
+  const pdbs = (cov3dTree[p] || {pdbs: []}).pdbs;
+  if (!pdbs.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  let j;
+  if (level === 'prot') {
+    j = cov3dMemPdb[p] || 0;
+    cov3dFill(pdbEl, pdbs.map(function(x) { return x.name; }), j);
+  } else {
+    j = Math.max(pdbEl.selectedIndex, 0);
+    cov3dMemPdb[p] = j;
+  }
+  const key = p + '_' + j;
+  let k;
+  if (level === 'smpl') {
+    k = Math.max(smplEl.selectedIndex, 0);
+    cov3dMemSmpl[key] = k;
+  } else {
+    k = cov3dMemSmpl[key] || 0;
+    cov3dFill(smplEl, pdbs[j].smpls, k);
+  }
+  const plt = document.getElementById('plot3d_' + (p + 1) + '_' + (j + 1) + '_' + (k + 1));
+  if (plt) { plt.style.display = 'block'; }
+  window.dispatchEvent(new Event('resize'));
+}
+const cov3dPdbSel = document.getElementById('cov3D_PDB');
+if (cov3dPdbSel) { cov3dPdbSel.addEventListener('change', function() { update3Dcov('pdb'); }); }
+const cov3dSmplSel = document.getElementById('cov3D_smpl');
+if (cov3dSmplSel) { cov3dSmplSel.addEventListener('change', function() { update3Dcov('smpl'); }); }
+")))
+      },
+shiny::br(),
+style = paste0("background: ", myCol, ";")))
   }
 }
 make_summTbl_ui <- \() {
@@ -964,7 +999,7 @@ make_ctrst_tab <- \(contr,
   volcNm1 <- if (missing(ptm)) { "t-test" } else { paste0(ptm, " t-test") }
   volcNm2 <- if (missing(ptm)) { paste0("Volcano plot ", contr) } else { paste0(ptm, " volcano plot ", contr) }
   slotNm <- if (missing(ptm)) { "PG" } else { ptm }
-  cmmntNm <- if (missing(ptm)) { contr} else { paste0(Ptm, ": ", contr) }
+  cmmntNm <- if (missing(ptm)) { contr } else { paste0(ptm, ": ", contr) }
   if (shiny) {
     shiny::tagList(shiny::tags$div(
       shiny::uiOutput(commentID),

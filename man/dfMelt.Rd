@@ -4,20 +4,25 @@
 \alias{dfMelt}
 \title{dfMelt}
 \usage{
-dfMelt(df, ColNames = c("variable", "value"), id.vars)
+dfMelt(df, ColNames, id.vars, asDT = FALSE, .depth = 0L)
 }
 \arguments{
 \item{df}{A data.frame (matrices get silently converted to data.frame). May also be a list of data.frames, which is then traversed recursively until a data.frame is hit.}
 
-\item{ColNames}{Column names of the output data frame. Default = c("variable", "value")}
+\item{ColNames}{Column names of the final output data frame. Must be the same length as the final expected data.frame, otherwise this will break. If missing we use "variable" and "value" for a normal data.frame, and add "L1"-"L2"..."L(n)" for nested lists, where "L1" is the most deeply nested list (!!!this is the inverse to standard melt practice!!!)}
 
 \item{id.vars}{Id variables - column name only, column indices are not supported! If missing, all columns are assumed to be measure variables.}
+
+\item{asDT}{Return a data.table? Logical, default = FALSE}
 }
 \value{
 A melted (molten?) data.frame.
 }
 \description{
-Wrapper function for utils::stack(), allowing much faster melting of data.frames or lists of data.frames!
+Wrapper function for utils::stack(), allowing faster melting of data.frames or lists of data.frames!
+(May involve type conversion if melted columns are of different type.)
+
+WARNING: This function is recursive but in an inverted manner: if dealing with n nested lists of data.frames, it will consider 1 to be the deepest and n the shallowest (for the purpose of default L1-L(n) column names).
 }
 \details{
 Meant for "matrix-in-a-data.frame", does not handle columns of type list!
@@ -25,7 +30,14 @@ Should be much faster than reshape::melt.data.frame(), and frees us from this de
 But this is an in-house solution so may not fully substitute.
 }
 \examples{
-df <- as.data.frame(matrix(rnorm(1000), ncol = 10L))
+df <- as.data.frame(matrix(rnorm(1000L), ncol = 10L))
 df2 <- dfMelt(df)
+
+lst <- list(list(df1 = data.frame(x1 = 1L:3L, nms = paste0("id_", 1L:3L), x2 = 4L:6L, x3 = c("a", "b", "c")),
+                 df2 = data.frame(x1 = 8L:9L, nms = paste0("id_", 4L:5L), x2 = 10L:11L, x3 = c("d", "e"))),
+            list(df3 = data.frame(x1 = 10L:11L, nms = paste0("id_", 6L:7L), x2 = 4L:5L, x3 = c("f", "g")),
+                 df2 = data.frame(x1 = 12L, nms = "id_8", x2 = 6.5, x3 = c("h"))))
+dfMelt(lst, id.vars = c("x1", "nms"))
+dfMelt(lst)
 
 }

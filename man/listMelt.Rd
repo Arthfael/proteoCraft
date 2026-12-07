@@ -4,7 +4,7 @@
 \alias{listMelt}
 \title{listMelt}
 \usage{
-listMelt(List, Names, ColNames = c("value", "L1"), asDT = FALSE)
+listMelt(List, Names, ColNames, asDT = FALSE, .depth = 0L)
 }
 \arguments{
 \item{List}{A list.}
@@ -16,15 +16,14 @@ listMelt(List, Names, ColNames = c("value", "L1"), asDT = FALSE)
 \item{asDT}{Return a data.table? Logical, default = FALSE}
 }
 \value{
-A data.frame - or data.table is asDT = TRUE - with two columns. The default column names are "value" and "L1" as in classic melt(). The column order is inverted, i.e. "value" then "L1" - a stupid oversight, unfortunately changing this would be difficult now.
+A data.frame (or data.table if asDT = TRUE). The first column contains the values; subsequent columns identify the corresponding list elements at each nesting level. The default column names are "value", "L1", "L2", etc. Note that the value column comes first, unlike the usual ordering in classic reshape::melt().
 }
 \description{
 Wrapper function for utils::stack(), allowing much faster and efficient melting of simple lists, i.e. lists where each element is a 1-dimension vector.\cr
-This won't work on more complex lists. Or at least it will work, but unlike reshape::melt it will only output an L1 column, with the names of the 1st (top) level list.\cr
-Should be fairly easy to turn into a full melt function by recursive calls to itself if the input is a list of lists.\cr
+Supports nested lists through recursive calls, adding one column per list level. Each leaf element must be a one-dimensional atomic vector.\cr
 }
 \details{
-This function allows much faster melting than reshape::melt.list(). However, it may only be used on "simple" lists, that is, lists where each element is a vector.
+This function allows much faster melting than reshape::melt.list(). It supports nested lists through recursive calls, provided that each leaf element is a one-dimensional atomic vector.
 }
 \examples{
 temp <- listMelt(strsplit(PG$"Protein IDs", ";"), PG$id, c("Protein accession", "PG id"))
