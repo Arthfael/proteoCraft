@@ -68,7 +68,12 @@ make_comment_ui <- \(id,
                      shiny = TRUE,
                      values = allComments,
                      ON = TRUE) {
-  if (!id %in% names(values)) { stop("Invalid comment name!") }
+  tst <- id %in% names(values)
+  if (!tst) {
+    warning("Unexpected comment name!")
+    values[id] <- "No comment!"
+    allComments <<- values # Assign to our top-level comments vector
+  }
   if (shiny) {
     shiny::textAreaInput(inputId = paste0("comment_", safe_id(id)),
                          label = NULL,
@@ -80,7 +85,7 @@ make_comment_ui <- \(id,
     shiny::tags$div(class = "comment-box",
                     id = paste0("comment_", match(id, names(values))),
                     style = style,
-                    values[id])
+                    if (tst) { values[id] } else { shiny::em(values[id]) })
   }
 }
 make_bar <- \(x) {
@@ -585,7 +590,9 @@ make_prot_tab <- \(dflt = dfltProt,
   if (tst3d) {
     prt0 <- if (dflt3d) { dflt } else { prots3d[1L] }
     pdbs0 <- names(cov3dPlots[[prt0]])
-    smpls0 <- names(cov3dPlots[[prt0]][[1L]])
+    pdb0 <- cov3d_dfltPDBs[[prt0]]
+    smpls0 <- cov3d_Smpls[[prt0]][[pdb0]]
+    smpl0 <- cov3d_dfltSmpls[[prt0]][[pdb0]]
   }
   if (shiny) {
     shiny::tagList(shiny::tags$div(
@@ -608,8 +615,8 @@ make_prot_tab <- \(dflt = dfltProt,
       if (tst3d) {
         shiny::div(id = "cov3D_ui",
                    style = if (dflt3d) { "display: block;" } else { "display: none;" },
-                   shiny::fluidRow(shiny::column(3L, shiny::selectInput("cov3D_PDB", "", pdbs0, cov3d_dfltPDB)),
-                                   shiny::column(3L, shiny::selectInput("cov3D_smpl", "", cov3d_Smpls[[prt0]][[cov3d_dfltPDB]], cov3d_dfltSmpl))),
+                   shiny::fluidRow(shiny::column(3L, shiny::selectInput("cov3D_PDB", "", pdbs0, pdb0)),
+                                   shiny::column(3L, shiny::selectInput("cov3D_smpl", "", smpls0, smpl0))),
                    shiny::fluidRow(shiny::column(12L,
                                                  shinycssloaders::withSpinner(plotly::plotlyOutput("cov3D_Plot", height = plotHght)))))
       },
@@ -1280,11 +1287,9 @@ make_QC_tab <- \(shiny = TRUE,
   const selected = document.getElementById('myQC').selectedIndex + 1;
   document.querySelectorAll('[id^=\"QC_\"]').forEach(function(div) { div.style.display = 'none'; });
   document.getElementById('QC_' + selected).style.display = 'block';
-  document.querySelectorAll('[id^=\"QCcomment_\"]').forEach(function(div) { div.style.display = 'none'; });
-  const div = document.getElementById('QCcomment_' + selected);
-  div.style.display = 'block';
-  div.style.whiteSpace = 'pre-wrap';
-  div.style.padding = '10px';
+  document.querySelectorAll('[id^='comment_']').forEach(function(div) { div.style.display = 'none'; });
+  const div = document.getElementById('comment_' + selected);
+  if (div) { div.style.display = 'block'; div.style.whiteSpace = 'pre-wrap'; div.style.padding = '10px'; }
   window.dispatchEvent(new Event('resize'));
 });")),
       style = paste0("background: ", myCol, ";")))
