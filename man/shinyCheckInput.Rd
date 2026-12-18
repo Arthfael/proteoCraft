@@ -4,12 +4,14 @@
 \alias{shinyCheckInput}
 \title{shinyCheckInput}
 \usage{
-shinyCheckInput(startVal, root = "check")
+shinyCheckInput(startVal, root = "check", width = "15px")
 }
 \arguments{
 \item{startVal}{Starting values of each checkbox.}
 
 \item{root}{Root of the created input names. Names generated will be of the form "root___i", where i is the 1:n row number.}
+
+\item{width}{The width of the input, e.g. "40px", or "100\%"; see htmltools::validateCssUnit().\cr Default = "15px"}
 }
 \description{
 Convenience wrapper for shiny::checkboxInput for use in DT data table columns.

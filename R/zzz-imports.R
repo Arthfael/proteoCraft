@@ -23,6 +23,7 @@
   DT::formatRound
   DT::formatStyle
   DT::styleInterval
+  DT::styleValue
   dynamicTreeCut::cutreeDynamic
   evaluate::evaluate
   factoextra::fviz_gap_stat

@@ -218,7 +218,6 @@ if (cov3d_ON) {
   cov3d_dfltSmpl <- cov3d_dfltSmpls[[cov3d_dfltProt]][[cov3d_dfltPDB]]
 }
 
-
 if (runRankAbundPlots) {
   quantLst <- setNames(lapply(names(ggQuantLy), \(tp) { names(ggQuantLy[[tp]]) }), names(ggQuantLy))
   quantLst <- listMelt(quantLst, ColNames = c("Sample", "Type"))
@@ -285,12 +284,15 @@ sectionFiles <- vapply(sections, `[[`, "", "file")   # named vector: label -> fu
 #    (this calls your real make_*_tab / make_*_ui functions with shiny = FALSE,
 #    tables = FALSE)
 # =============================================================================
-make_nav_bar <- \(current_label) {
-  nav_row <- \(label, items, itemTexts = items) {
-    if (!length(items)) { return(NULL) }   # empty row renders nothing
+make_nav_bar <- \(current_label) { #current_label <- sec$label
+  # One row per group; a row with no items renders nothing (e.g. no "Proteins
+  # of interest" row-1 entry when prot.list.Cond is FALSE).
+  nav_row <- \(label, items, itemTexts) {
+    if (!length(label)) { return(NULL) }
+    if (missing(itemTexts)) { itemTexts <- items }
     shiny::tags$div(style = "margin-bottom:6px;",
                     if (nzchar(label)) { shiny::tags$strong(label) },
-                    lapply(seq_along(items), \(i) {
+                    lapply(1L:length(items), \(i) { #i <- 1L
                       itm <- items[i]
                       txt <- itemTexts[i]
                       fn <- basename(sections[[itm]]$file)
@@ -303,30 +305,38 @@ make_nav_bar <- \(current_label) {
   }
   allLbls <- names(sections)
   types <- vapply(sections, `[[`, "", "type")
-  # Plain contrast name (no "Ptm: " prefix) used as the link text in PTM rows
-  secKeys <- vapply(sections, \(sec) { if (is.null(sec$key)) NA_character_ else as.character(sec$key) }, "")
+  # Row 1: the fixed, un-labelled set -- order matters more than lookup speed here.
   topOrder <- c("Dataset Overview", "QC", "Proteins of interest", "Materials & Methods")
   topLbls <- base::intersect(topOrder, allLbls[types %in% c("summary", "qc", "proteins", "matmeth")])
   sampleLbls <- allLbls[types == "sample"]
-  contrastLbls <- allLbls[types == "contrast"]
   ptmTypes <- base::setdiff(unique(types), c("summary", "sample", "contrast", "proteins", "qc", "matmeth"))
+  contrastLbls <- allLbls[types == "contrast"]
+  contrastLbls2 <- lapply(sections, \(sec){
+    if ("key" %in% names(sec)) { return(sec$key) }
+    return()
+  })
+  # Any type that isn't one of the six fixed kinds is a PTM name (see sections
+  # construction above); unique() preserves the PTMs' original order since the
+  # sections loop nests PTM outside contrast.
   shiny::tags$nav(style = "padding:10px 0 16px 0; border-bottom:1px solid #ddd; margin-bottom:20px;",
                   nav_row("", topLbls),
-                  nav_row(paste0("Sample", c(" group", "")[(scrptType == "noReps")+1L], "s: "), sampleLbls),
-                  nav_row(paste0(c("C", "Protein group c"), "ontrasts: ")[(length(ptmTypes) > 0L)+1L], contrastLbls),
-                  lapply(ptmTypes, \(ptm) {
-                    w <- which(types == ptm)
-                    nav_row(paste0(ptm, " contrasts: "), allLbls[w], secKeys[w])
-                  }))
+                  nav_row(paste0("Sample", c(" group", "")[(scrptType == "noReps")+1L], "s: "),
+                          sampleLbls),
+                  if (length(contrastLbls)) {
+                    nav_row(paste0(c("C", "Protein group c"), "ontrasts: ")[(length(ptmTypes) > 0L)+1L],
+                            contrastLbls)
+                  },
+                  lapply(ptmTypes, \(ptm) { nav_row(paste0(ptm, " contrasts: "), allLbls[types == ptm],
+                                                    contrastLbls2[types == ptm]) }))
 }
 # Re-run of the same "reset <select data-default> on load" defensive script the original single-file export used.
-select_default_script <- shiny::tags$script(shiny::HTML(
-  "document.addEventListener('DOMContentLoaded', function() {
+select_default_script <- shiny::tags$script(shiny::HTML("document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('select[data-default]').forEach(function(sel) {
     sel.value = sel.dataset.default;
     sel.dispatchEvent(new Event('change'));
   });
-});"))
+});
+"))
 
 # Self-contained-ness:
 # inline every local <script src=...> / <link href=...> referenced from a saved html file's <head>.
@@ -435,34 +445,50 @@ server <- \(input, output, session) {
     COV3D_PDB_dflts <- shiny::reactiveVal(cov3d_dfltPDBs)
     COV3D_SMPL_dflts <- shiny::reactiveVal(cov3d_dfltSmpls)
     #
-    output$cov3D_Plot <- plotly::renderPlotly({
-      p <- cov3dPlots[[MYPROT()]][[COV3D_PDB()]][[COV3D_SMPL()]]
-      if (is.null(p)) {
-        p <- plotly::plot_ly(type = "scatter", mode = "markers") |>
-          plotly::layout(xaxis = list(visible = FALSE), yaxis = list(visible = FALSE),
-                         annotations = list(list(text = "No 3D coverage for this selection",
-                                                 x = 0.5, y = 0.5, xref = "paper", yref = "paper", showarrow = FALSE)))
+    make3DcovPlot <- \(reactive = TRUE) {
+      if (reactive) {
+        prt_ <- MYPROT()
+        pdb_ <- COV3D_PDB()
+        smpl_ <- COV3D_SMPL()
+      } else {
+        prt_ <- dfltProt
+        pdb_ <- cov3d_dfltPDB
+        smpl_ <- cov3d_dfltSmpl
       }
-      return(p)
-    })
+      plotly::renderPlotly(cov3dPlots[[prt_]][[pdb_]][[smpl_]])
+    }
+    output$cov3D_Plot <- make3DcovPlot(FALSE)
+    #
+    # 3D coverage event observers
     shiny::observeEvent(input$cov3D_PDB, {
       prt <- MYPROT()
       pdb <- input$cov3D_PDB
-      if (is.null(pdb) || (!prt %in% names(cov3dPlots)) || (!pdb %in% cov3d_PDBs[[prt]])
-          || identical(pdb, COV3D_PDB())) { return() }
-      tmp <- COV3D_PDB_dflts(); tmp[[prt]] <- pdb; COV3D_PDB_dflts(tmp)
+      if (is.null(pdb) ||
+          (!prt %in% names(cov3dPlots)) ||
+          (!pdb %in% cov3d_PDBs[[prt]]) ||
+          identical(pdb, COV3D_PDB())) { return() }
+      tmp <- COV3D_PDB_dflts()
+      tmp[[prt]] <- pdb
+      COV3D_PDB_dflts(tmp)
       smpl <- COV3D_SMPL_dflts()[[prt]][[pdb]]
-      COV3D_PDB(pdb); COV3D_SMPL(smpl)
+      COV3D_PDB(pdb)
+      COV3D_SMPL(smpl)
       shiny::updateSelectInput(session,
                                "cov3D_smpl",
                                choices = cov3d_Smpls[[prt]][[pdb]],
                                selected = smpl)
     })
     shiny::observeEvent(input$cov3D_smpl, {
-      prt <- MYPROT(); pdb <- COV3D_PDB(); smpl <- input$cov3D_smpl
-      if (is.null(smpl) || (!prt %in% names(cov3dPlots)) || (!smpl %in% cov3d_Smpls[[prt]][[pdb]])
-          || identical(smpl, COV3D_SMPL())) { return() }
-      tmp <- COV3D_SMPL_dflts(); tmp[[prt]][[pdb]] <- smpl; COV3D_SMPL_dflts(tmp)
+      prt <- MYPROT()
+      pdb <- COV3D_PDB()
+      smpl <- input$cov3D_smpl
+      if (is.null(smpl) ||
+          (!prt %in% names(cov3dPlots)) ||
+          (!smpl %in% cov3d_Smpls[[prt]][[pdb]]) ||
+          identical(smpl, COV3D_SMPL())) { return() }
+      tmp <- COV3D_SMPL_dflts()
+      tmp[[prt]][[pdb]] <- smpl
+      COV3D_SMPL_dflts(tmp)
       COV3D_SMPL(smpl)
     })
   }
@@ -582,7 +608,8 @@ server <- \(input, output, session) {
           if (has3d) {
             pdb <- COV3D_PDB_dflts()[[prtNew]]
             smpl <- COV3D_SMPL_dflts()[[prtNew]][[pdb]]
-            COV3D_PDB(pdb); COV3D_SMPL(smpl)
+            COV3D_PDB(pdb)
+            COV3D_SMPL(smpl)
             shiny::updateSelectInput(session,
                                      "cov3D_PDB",
                                      choices = cov3d_PDBs[[prtNew]],
@@ -602,15 +629,18 @@ server <- \(input, output, session) {
     output$QCtxt <- shiny::renderUI(make_comment_ui(input$QC))
   })
   shiny::observeEvent(input$MatMet_SamplePrep, {
-    txt <- matmethTxt; txt[matmethSec2Nm$Section[1L]] <- input$MatMet_SamplePrep
+    txt <- matmethTxt
+    txt[matmethSec2Nm$Section[1L]] <- input$MatMet_SamplePrep
     assign("matmethTxt", txt, envir = .GlobalEnv)
   })
   shiny::observeEvent(input$MatMet_LCMS, {
-    txt <- matmethTxt; txt[matmethSec2Nm$Section[2L]] <- input$MatMet_LCMS
+    txt <- matmethTxt
+    txt[matmethSec2Nm$Section[2L]] <- input$MatMet_LCMS
     assign("matmethTxt", txt, envir = .GlobalEnv)
   })
   shiny::observeEvent(input$MatMet_DataAnalysis, {
-    txt <- matmethTxt; txt[matmethSec2Nm$Section[3L]] <- input$MatMet_DataAnalysis
+    txt <- matmethTxt
+    txt[matmethSec2Nm$Section[3L]] <- input$MatMet_DataAnalysis
     assign("matmethTxt", txt, envir = .GlobalEnv)
   })
   # ------------------------------------------------------------------------------

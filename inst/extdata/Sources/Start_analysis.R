@@ -58,7 +58,9 @@ WorkFlows %<o% eval(parse(text = sub("^###-\\|-### *Workflows: *", "",
                     envir = .GlobalEnv)
 stopifnot(length(WorkFlows) > 0L) # This would mean that when ScriptPath was captured we had the wrong script open in the RStudio window!
 #
-srchSoftOpt <- c("MaxQuant", "DiaNN", "FragPipe", "Proteome Discoverer")
+srchSoft_asDir <- c("MaxQuant", "DiaNN", "FragPipe")
+srchSoftOpt <- c(srchSoft_asDir,
+                 "Proteome Discoverer", "Spectronaut", "alphaDIA", "Peaks", "Scaffold", "Sage", "Skyline")
 SearchSoftware %<o% setNames(gsub(" ", "", toupper(srchSoftOpt)),
                              srchSoftOpt)
 #
@@ -130,58 +132,123 @@ if (exists("inDirs")) {
   inDirs <- inDirs[dir.exists(inDirs)]
   if (!length(inDirs)) { rm(inDirs) }
 }
-if (!exists("inDirs")) { inDirs <- dirTbl2[grep("^Search folder ", names(dirTbl2))[1L]] }
+dfltDir <- !exists("inDirs")
+if (dfltDir) {
+  inDirs <- dirTbl2[grep("^Search folder ", names(dirTbl2))[1L]]
+}
 defRt <- dirTbl2[match(sub("/.*", "/", dirTbl2[grep("^Search folder ", names(dirTbl2))]), dirTbl2)]
 #
 scriptPar <- readr::read_lines(ScriptPath)
 scriptPar <- gsub("^###-\\|-### *", "", grep("^###-\\|-### *", scriptPar, value = TRUE))
 appNm <- "Start analysis"
 dtstNm2 <- gsub(":|\\*|\\?|<|>|\\||/", "-", dtstNm)
-updt_Type0 <- \(searchDir, default = NULL) {
-  if (is.null(default) || (!default %in% srchSoftOpt)) {
-    fls <- list.files(searchDir)
-    tsv2txt <- length(grep("\\.tsv$", fls))/length(grep("\\.txt$", fls))
-    default <- c(FALSE,
-                 length(grep("\\.log\\.txt$", fls)) > 0L,
-                 length(grep("\\.fp-manifest$", fls)) > 0L,
-                 length(grep("\\.xlsx$", fls)) > 0L)
-    if (!sum(default)) { default[1L] <- TRUE }
-    if (sum(default) > 1L) {
-      w <- which(default)
-      default[w[2L:length(w)]] <- FALSE
+updtType <- \(searchDirs, default = NULL, data = inputTbl) {
+  vapply(searchDirs, \(dr) {
+    if ((!dir.exists(dr)) && (file.exists(dr))) {
+      return(data$`Search engine`[match(dr, data$Value)])
     }
-    default <- srchSoftOpt[default]
-  }
-  return(default)
+    if (is.null(default) || (!default %in% srchSoftOpt)) {
+      fls <- list.files(dr)
+      tsv2txt <- length(grep("\\.tsv$", fls))/length(grep("\\.txt$", fls))
+      default <- c(FALSE,
+                   length(grep("\\.log\\.txt$", fls)) > 0L,
+                   length(grep("\\.fp-manifest$", fls)) > 0L,
+                   length(grep("\\.xlsx$", fls)) > 0L)
+      if (!sum(default)) { default[1L] <- TRUE }
+      if (sum(default) > 1L) {
+        w <- which(default)
+        default[w[2L:length(w)]] <- FALSE
+      }
+      default <- srchSoftOpt[default]
+    }
+    return(default[1L])
+  }, "")
 }
 if ((!exists("SearchSoft")) || (sum(!SearchSoft %in% names(SearchSoftware))) || (length(SearchSoft) != length(inDirs))) {
-  SearchSoft <- vapply(inDirs, updt_Type0, "")
+  SearchSoft <- updtType(inDirs)
 }
 nr0 <- length(inDirs)
-inputTbl <- data.frame("Input search folder" = rep("", nr0),
+dataType <- setNames(
+  if (exists("isDIA") && (length(isDIA) ==  length(SearchSoft))) {
+    c("DDA", "DIA")[isDIA+1L]
+  } else if (dfltDir) { "DDA" } else {
+    vapply(SearchSoft, \(x) {
+      switch(x,
+             MaxQuant = "detect",           # We parse the mqpar.xml file
+             DiaNN = "DIA",                 # For now; right now DiaNN can analyze DDA but not quantitatively
+             FragPipe = "detect",           # We parse the workflow file
+             `Proteome Discoverer` = "DDA", # We have an old parser but no Load_PSMs_PD source for now
+             Spectronaut = "DIA",           # For now, we have an untested parser ...
+             alphaDIA = "DIA",              # For now, we have an untested parser ...
+             Peaks = "DDA",                 # I hope to add a parser one day...
+             Scaffold = "DDA",              # I hope to add a parser one day...
+             Sage = "DDA",                  # I hope to add a parser one day...
+             SkyLine = "DDA"                # Probably never going to be used: we do have a parser, but do not plan to integrate it in these workflows anytime soon...
+      )
+    }, "")
+  }, inDirs)
+
+inputTbl <- data.frame("Input search results" = rep("", nr0),
                        "Value" = inDirs,
                        "Search engine" = SearchSoft,
+                       "Data type" = dataType,
+                       "Type" = c("table", "folder")[(SearchSoft %in% c("MaxQuant", "DiaNN", "FragPipe")) + 1L],
                        "Remove" = "",
-                       check.names = FALSE)
-rownames(inputTbl) <- NULL
+                       check.names = FALSE,
+                       row.names = NULL)
 nr0 <- nrow(inputTbl)
-rng0 <- as.character(1L:nr0)
+rng0 <- 1L:nr0
+rng0_Chr <- as.character(rng0)
 inputTbl2 <- inputTbl
-inputTbl2$`Input search folder` <- vapply(paste0("selectDir___", rng0), \(id) {
-  as.character(shiny::actionButton(id, "Select input"))
+inputTbl2$`Input search results` <- vapply(rng0, \(i) { #i <- 1L
+  id <- paste0("selectMe___", rng0_Chr[i])
+  as.character(shiny::actionButton(id, paste0("Select ", inputTbl2$Type[i])))
 }, "")
-fSlct0 <- \(i, data = inputTbl, opt = srchSoftOpt) {
-  srchSoftOpt2 <- paste0("<option value=\"", opt, "\"",
-                         c("", " selected")[(opt == data$"Search engine"[i])+1L],
-                         ">", opt, "</option>", collapse = "")
-  return(paste0("<select id=\"searchSoft___", as.character(i),
-                "\" style=\"width:200px;\">", srchSoftOpt2, "</select>"))
+inputSlct <- \(i, data = inputTbl, opt = srchSoft_asDir) {
+  stopifnot(nrow(data) > 0L)
+  if (missing(i)) { i <- 1L:nrow(data) }
+  vapply(i, \(j) { #j <- 2L
+    typ <- data$"Type"[j]
+    val <- data$"Search engine"[j]
+    return(
+      if (typ == "table") {
+        as.character(shiny::em(val))
+      } else {
+        paste0("<select id=\"searchSoft___", as.character(j),
+               "\" style=\"width:150px;\">", paste0("<option value=\"", opt, "\"",
+                                                    c("", " selected")[(opt == val)+1L],
+                                                    ">", opt, "</option>", collapse = ""), "</select>")
+      }
+    )
+  }, "")
 }
-inputTbl2$"Search engine" <- vapply(1L:nr0, fSlct0, "") # not rng0 here!
-inputTbl2$Remove <- vapply(paste0("removeMe___", rng0), \(id) {
+methSlct <- \(i, data = inputTbl, opt = c("DDA", "DIA")) {
+  stopifnot(nrow(data) > 0L)
+  if (missing(i)) { i <- 1L:nrow(data) }
+  vapply(i, \(j) { #j <- 2L
+    srch <- data$"Search engine"[j]
+    val <- data$"Data type"[j]
+    return(
+      if (srch %in% c("MaxQuant", "FragPipe")) {
+        as.character(shiny::em("detect"))
+      } else if (srch %in% c("DiaNN", "Spectronaut", "alphaDIA")) {
+        as.character(shiny::em("DIA"))
+      } else {
+        paste0("<select id=\"acqMeth___", as.character(j),
+               "\" style=\"width:100px;\">", paste0("<option value=\"", opt, "\"",
+                                                    c("", " selected")[(opt == val)+1L],
+                                                    ">", opt, "</option>", collapse = ""), "</select>")
+      }
+    )
+  }, "")
+}
+inputTbl2$"Search engine" <- inputSlct(1L:nr0)
+inputTbl2$"Data type" <- methSlct(1L:nr0)
+inputTbl2$Remove <- vapply(paste0("removeMe___", rng0_Chr), \(id) {
   as.character(shiny::actionButton(id, "Remove dataset"))
 }, "")
-colnames(inputTbl2)[4L] <- ""
+i_rmv <- match("Remove", colnames(inputTbl2))
+colnames(inputTbl2)[i_rmv] <- ""
 #
 ui <- shiny::shinyUI(
   shiny::fluidPage(
@@ -216,9 +283,24 @@ ui <- shiny::shinyUI(
           #shiny::actionButton("indir", "Select input directory"),
           shiny::h4(shiny::strong("INPUTS")),
           shiny::br(),
-          shiny::h5("Select output folder from a supported search engine:"),
+          shiny::h5("Select output data from a supported search engine:"),
           DT::DTOutput("inDirs"),
-          shiny::actionButton("addBtn", "+ add input folder"),
+          shiny::actionButton("addBtn", shiny::HTML("+ add input<br>folder"), style = "line-height: 1;"),
+          shiny::actionButton("addPD", shiny::HTML("+ add Proteome Discoverer<br>PSMs table"), style = "line-height: 1;"),
+          shiny::actionButton("addSN", shiny::HTML("+ add Spectronaut<br>PSMs table"), style = "line-height: 1;"),
+          shiny::actionButton("addAlphaDIA", shiny::HTML("+ add alphaDIA<br>PSMs table"), style = "line-height: 1;"),
+          # shiny::actionButton("addPeaks", shiny::HTML("+ add Peaks<br>PSMs table"), style = "line-height: 1;"),
+          # shiny::actionButton("addScaffold", shiny::HTML("+ add Scaffold<br>PSMs table"), style = "line-height: 1;"),
+          # shiny::actionButton("addSage", shiny::HTML("+ add Sage<br>PSMs table"), style = "line-height: 1;"),
+          # shiny::actionButton("addSL", shiny::HTML("+ add Skyline<br>PSMs table"), style = "line-height: 1;"),
+          shiny::br(),
+          shiny::em("For MaxQuant, DiaNN and FragPipe, select an output folder containing appropriate data."), shiny::br(),
+          shiny::em("---> a MaxQuant .../combined/txt folder containing at least evidence.txt, with a mqpar.xml at the expected relative location."), shiny::br(),
+          shiny::em("---> a DiaNN output folder, including the .parquet or .tsv report and the .log.txt file."), shiny::br(),
+          shiny::em("---> a FragPipe output folder, including psm.tsv table(s) as well as .workflow and .fp-manifest files."), shiny::br(),
+          shiny::em("DDA/DIA parameters and the location of fasta(s) are read from the corresponding parameter file."), shiny::br(), shiny::br(),
+          shiny::em("Other software: select directly a PSMs table export, then if applicable select DDA or DIA."), shiny::br(),
+          shiny::em("You will be able to add any fastas at a later stage."), shiny::br(),
           shiny::br(),
           shiny::column(4L,
                         shiny::checkboxInput("writeRaws", "Copy raw files to delivery folder?", writeRaws)),
@@ -245,71 +327,88 @@ ui <- shiny::shinyUI(
       shiny::br()
     )))
 #eval(parse(text = run_App), envir = .GlobalEnv)
-slctDirXprs <- expression({
+slctDataset <- expression({
   dat <- INPUTTBL()
   nr <- nrow(dat)
   rg <- 1L:nr
-  rg0 <- rg[rg != i]
-  drs <- dat$Value[rg0]
-  dflt <- dat$Value[i]
-  if (!dir.exists(dflt)) { dflt <- rev(drs[dir.exists(drs)]) }
-  if (!length(dflt)) { dflt <- "C:/" }
-  if (length(dflt) > 1L) { dflt <- dflt[1L] }
-  dr <- rstudioapi::selectDirectory(paste0("Select ",
-                                           c("", "additional ")[(i > 1L) + 1L],
-                                           "input folder"),
-                                    path = dflt)
-  if ((length(dr) == 1L) && (!is.na(dr)) && dir.exists(dr)) {
-    if (dr %in% drs) {
-      warning("You already selected this directory! Ignoring...")
-    } else {
-      dat2 <- INPUTTBL2()
-      dat$Value[i] <- dat2$Value[i] <- dr
-      cat("")
-      tp <- updt_Type0(dr)
-      dat$"Search engine"[i] <- tp
-      INPUTTBL(dat)
-      assign("inputTbl", dat, envir = .GlobalEnv)
-      dat2$"Search engine"[i] <- fSlct0(i, dat)
-      INPUTTBL2(dat2)
-      assign("inputTbl2", dat2, envir = .GlobalEnv)
-      output$inDirs <- updt_inDirs()
-    }
+  drs <- sub("/[^/]+$", "", dat$Value)
+  dflt <- drs[i]
+  if (any(!length(dflt), is.na(dflt), is.null(dflt), !dir.exists(dflt))) {
+    drs0 <- drs[base::setdiff(rg, i)]
+    drs0 <- drs0[dir.exists(drs0)]
+    dflt <- if (length(drs0)) { rev(drs0)[1L] } else { "C:/" }
   }
+  typeTst <- dat$Type[i] == "folder"
+  if (typeTst) {
+    myInput <- rstudioapi::selectDirectory(paste0("Select ",
+                                                  c("", "additional ")[(i > 1L) + 1L],
+                                                  "input folder"),
+                                           path = dflt)
+  } else {
+    myInput <- rstudioapi::selectFile(paste0("Select ",
+                                             c("", "additional ")[(i > 1L) + 1L],
+                                             dat$"Search engine"[i], " input PSMs table"),
+                                      path = dflt)
+  }
+  if (!is.null(myInput)) {
+    myTst <- if (typeTst) { dir.exists(myInput) } else { file.exists(myInput) }
+    if (myTst) {
+      if (myInput %in% dat$Value) {
+        warning(paste0("You already selected this ", c("table", "directory")[typeTst+1L], "! Ignoring..."))
+      } else {
+        dat2 <- INPUTTBL2()
+        dat$Value[i] <- dat2$Value[i] <- myInput
+        if (typeTst) {
+          dat$"Search engine"[i] <- updtType(myInput)
+        }
+        INPUTTBL(dat)
+        assign("inputTbl", dat, envir = .GlobalEnv)
+        rng2 <- 1L:nrow(dat2)
+        dat2$"Search engine" <- inputSlct(rng2, dat)
+        dat2$"Data type" <- methSlct(rng2, dat)
+        INPUTTBL2(dat2)
+        assign("inputTbl2", dat2, envir = .GlobalEnv)
+      }
+    }
+  } else if (nuRow) { eval(rmvDataSet) }
+  output$inDirs <- updt_inDirs()
 })
 #eval(parse(text = run_App), envir = .GlobalEnv)
-srchSoftXprs <- expression({
+srchSoft <- expression({
+  #cat("Updating software...\n")
   dat <- INPUTTBL()
+  if ("" %in% colnames(dat)) { stop() }
   dat$"Search engine"[i] <- evnt$value
   INPUTTBL(dat)
-  if ("" %in% colnames(dat)) { stop() }
   assign("inputTbl", dat, envir = .GlobalEnv)
   dat2 <- INPUTTBL2()
-  assign("tmp", fSlct0(i, dat), envir = .GlobalEnv)
-  dat2$"Search engine"[i] <- tmp
+  dat2$"Search engine"[i] <- inputSlct(i, dat)
   INPUTTBL2(dat2)
   assign("inputTbl2", dat2, envir = .GlobalEnv)
   output$inDirs <- updt_inDirs()
 })
 #eval(parse(text = run_App), envir = .GlobalEnv)
-rmvDirXprs <- expression({
+rmvDataSet <- expression({
+  #cat("Removing dataset...\n")
   dat <- INPUTTBL()
+  if ("" %in% colnames(dat)) { stop() }
   nr <- nrow(dat)
-  w <- which(1L:nr != i)
+  stopifnot(i %in% 1L:nr)
+  w <- base::setdiff(1L:nr, i)
   if (length(w)) { # Can't remove all!!!
     dat <- dat[w,]
     INPUTTBL(dat)
-    if ("" %in% colnames(dat)) { stop() }
     assign("inputTbl", dat, envir = .GlobalEnv)
     dat2 <- INPUTTBL2()[w,]
-    nr2 <- nrow(dat)
-    rng2 <- as.character(1L:nr2)
+    nr2 <- nrow(dat2)
+    rng2 <- 1L:nr2
     # Re-generate table with IDs from updated row position
-    dat2$`Input search folder` <- vapply(paste0("selectDir___", rng2), \(id) {
-      as.character(shiny::actionButton(id, "Select input"))
+    dat2$`Input search results` <- vapply(rng2, \(x) { #i <- 1L
+      as.character(shiny::actionButton(paste0("selectMe___", as.character(x)), paste0("Select ", dat2$Type[x])))
     }, "")
-    dat2$"Search engine" <- vapply(1L:nr2, fSlct0, "", dat) # not rng2 here!
-    dat2[[4L]] <- vapply(paste0("removeMe___", rng2), \(id) {
+    dat2$"Search engine" <- inputSlct(rng2, dat)
+    dat2$"Data type" <- methSlct(rng2, dat)
+    dat2[[i_rmv]] <- vapply(paste0("removeMe___", as.character(rng2)), \(id) {
       as.character(shiny::actionButton(id, "Remove dataset"))
     }, "")
     INPUTTBL2(dat2)
@@ -317,6 +416,66 @@ rmvDirXprs <- expression({
     output$inDirs <- updt_inDirs()
   }
 })
+addDataset <- expression({
+  #cat("Adding dataset...\n")
+  dat <- INPUTTBL()
+  if ("" %in% colnames(dat)) { stop() }
+  dat2 <- INPUTTBL2()
+  wF <- which(dat$Type == "folder")
+  srch <- if (length(wF)) { rev(dat$"Search engine"[wF])[1L] } else { "MaxQuant" }
+  nr <- nrow(dat)
+  i <- nr+1L
+  iChr <- as.character(i)
+  ngn <- switch(id,
+                addBtn = srch,
+                addPD = "Proteome Discoverer",
+                addSN = "Spectronaut",
+                addAlphaDIA = "alphaDIA",
+                addPeaks = "Peaks",
+                addScaffold = "Scaffold",
+                addSage = "Sage",
+                addSL = "Skyline")
+  datDflt <- data.frame("Input search results" = "",
+                        "Value" = NA_character_,
+                        "Search engine" = ngn,
+                        "Data type" = "?",
+                        "Type" = c("table", "folder")[(id == "addBtn")+1L],
+                        "Remove" = "",
+                        check.names = FALSE,
+                        row.names = NULL)
+  dat <- rbind(dat, datDflt)
+  INPUTTBL(dat)
+  assign("inputTbl", dat, envir = .GlobalEnv)
+  datDflt$Value <- ""
+  datDflt2 <- datDflt
+  datDflt2$"Input search results" <- as.character(shiny::actionButton(paste0("selectMe___", iChr),
+                                                                      paste0("Select ", datDflt2$Type)))
+  datDflt2$Remove <- as.character(shiny::actionButton(paste0("removeMe___", iChr), "Remove dataset"))
+  colnames(datDflt2)[i_rmv] <- ""
+  dat2 <- rbind(dat2, datDflt2)
+  rng2 <- 1L:nrow(dat2)
+  dat2$"Search engine" <- inputSlct(rng2, dat)
+  dat2$"Data type" <- methSlct(rng2, dat)
+  INPUTTBL2(dat2)
+  assign("inputTbl2", dat2, envir = .GlobalEnv)
+  output$inDirs <- updt_inDirs()
+  nuRow <- TRUE
+  eval(slctDataset)
+})
+acqType <- expression({
+  #cat("Updating acquisition type...\n")
+  dat <- INPUTTBL()
+  if ("" %in% colnames(dat)) { stop() }
+  dat$"Data type"[i] <- evnt$value
+  INPUTTBL(dat)
+  assign("inputTbl", dat, envir = .GlobalEnv)
+  dat2 <- INPUTTBL2()
+  dat2$"Data type"[i] <- methSlct(i, dat)
+  INPUTTBL2(dat2)
+  assign("inputTbl2", dat2, envir = .GlobalEnv)
+  output$inDirs <- updt_inDirs()
+})
+
 #eval(parse(text = run_App), envir = .GlobalEnv)
 server <- shiny::shinyServer(\(input, output, session) {
   WHO <- shiny::reactiveVal(WhoAmI)
@@ -331,80 +490,54 @@ server <- shiny::shinyServer(\(input, output, session) {
   # Reactive functions to update UI
   updt_inDirs <- \(reactive = TRUE) {
     if (reactive) { dat2 <- INPUTTBL2() } else { dat2 <- inputTbl2 }
-    return(DT::renderDT({ dat2 },
-                        FALSE,
-                        escape = FALSE,
-                        class = "compact",
-                        selection = "none",
-                        rownames = FALSE,
-                        editable = FALSE,
-                        options = list(dom = "t",
-                                       paging = FALSE,
-                                       ordering = FALSE,
-                                       autoWidth = TRUE,
-                                       columnDefs = list(list(width = "100px", targets = 0L),
-                                                         list(width = "400px", targets = 1L),
-                                                         list(width = "200px", targets = 2L),
-                                                         list(width = "100px", targets = 3L)),
-                                       scrollX = FALSE),
-                        # the callback is essential to capture the inputs in each row
-                        callback = htmlwidgets::JS("
-// Buttons
-table.on('click', 'button', function() {
-  var id = this.id;
-  Shiny.setInputValue('dt_event', {type: 'button', id: id}, {priority: 'event'});
-});
-// Dropdowns
-table.on('change', 'select', function() {
-  var id = this.id;
-  var val = this.value;
-  Shiny.setInputValue('dt_event', {type: 'select', id: id, value: val}, {priority: 'event'});
-});
-")))
+    dat2$Type <- NULL
+    dat2 <- DT::datatable(dat2,
+                          escape = FALSE,
+                          class = "compact",
+                          selection = "none",
+                          rownames = FALSE,
+                          editable = FALSE,
+                          # the callback is essential to capture the inputs in each row
+                          callback = tblCallBack,
+                          options = list(dom = "t",
+                                         paging = FALSE,
+                                         ordering = FALSE,
+                                         columnDefs = list(list(width = "100px", targets = c(0L, 3L)),
+                                                           list(width = "400px", className = "dt-body-left", targets = 1L),
+                                                           list(width = "200px", targets = 2L),
+                                                           list(width = "75px", targets = 4L)),
+                                         scrollX = FALSE))
+    dat2 <- DT::formatStyle(dat2,
+                            columns = 2L, # Here somehow this is 1:N, not 0:(N-1) as in columnDefs... "Goddamnit! I hate this hacker crap!"
+                            `font-size` = "11px",
+                            `white-space` = "normal",
+                            `word-wrap` = "break-word")
+    return(DT::renderDT({ dat2 }, FALSE))
   }
+  # Event observers
   shiny::observeEvent(input$dt_event, {
     evnt <- input$dt_event
     id <- evnt$id
-    i <- as.integer(sub(".*___", "", id))
+    iChr <- sub(".*___", "", id)
+    i <- as.integer(iChr)
     root <- sub("___.*", "", id)
     if (evnt$type == "button") {
-      # Directory selection
-      if (root == "selectDir") { eval(slctDirXprs) }
-      # Row removal?
-      if (root == "removeMe") { eval(rmvDirXprs) }
+      # Select input directory or file
+      if (root == "selectMe") { nuRow <- FALSE; eval(slctDataset) }
+      # Remove a row?
+      if (root == "removeMe") { eval(rmvDataSet) }
     }
     if (evnt$type == "select") {
-      # Software selection
-      if (root == "searchSoft") { eval(srchSoftXprs) }
+      # Assign row a search software
+      if (root == "searchSoft") { eval(srchSoft) }
+      # Assign row an acquisition type
+      if (root == "acqMeth") { eval(acqType) }
     }
   })
-  shiny::observeEvent(input$addBtn, {
-    dat <- INPUTTBL()
-    dat2 <- INPUTTBL2()
-    drs <- dat$Value
-    nr <- length(drs)
-    i <- nr+1
-    iChr <- as.character(i)
-    datDflt <- data.frame("Input search folder" = "",
-                          "Value" = sub("/[^/]+$", "", dat$Value[nr]),
-                          "Search engine" = dat$"Search engine"[nr],
-                          "Remove" = "",
-                          check.names = FALSE)
-    rownames(datDflt) <- NULL
-    dat <- rbind(dat, datDflt)
-    INPUTTBL(dat)
-    if ("" %in% colnames(dat)) { stop() }
-    assign("inputTbl", dat, envir = .GlobalEnv)
-    datDflt$Value <- ""
-    datDflt2 <- datDflt
-    datDflt2$"Input search folder" <- as.character(shiny::actionButton(paste0("selectDir___", iChr), "Select input"))
-    datDflt2$"Search engine" <- fSlct0(i, datDflt)
-    datDflt2$Remove <- as.character(shiny::actionButton(paste0("removeMe___", iChr), "Remove dataset"))
-    colnames(datDflt2)[4] <- ""
-    dat2 <- rbind(dat2, datDflt2)
-    INPUTTBL2(dat2)
-    assign("inputTbl2", dat2, envir = .GlobalEnv)
-    output$inDirs <- updt_inDirs()
+  # Add a new dataset
+  sapply(paste0("add", c("Btn", "PD", "SN", "AlphaDIA"#, "Peaks", "Scaffold", "Sage", "SL"
+                         )), \(id) {
+    shiny::observeEvent(input[[id]], { eval(addDataset) })
   })
   #
   # Initial UI renders
@@ -427,7 +560,7 @@ table.on('change', 'select', function() {
     if (nchar(input$dtstNm)) {
       DATASETNAME(input$dtstNm)
       dat <- INPUTTBL()
-      if (length(sum(dir.exists(dat$Value)))) { shinyjs::enable("saveBtn") } else { shinyjs::disable("saveBtn") }
+      if (length(sum(dir.exists(dat$Value) | file.exists(dat$Value)))) { shinyjs::enable("saveBtn") } else { shinyjs::disable("saveBtn") }
     } else { shinyjs::disable("saveBtn") }
   })
   #
@@ -479,7 +612,6 @@ g <- shiny:::.globals
 g$appState <- NULL
 eval(parse(text = run_App), envir = .GlobalEnv)
 shinyCleanup()
-#
 #
 inDirs <- gsub("/+", "/", inDirs)
 #
@@ -649,7 +781,7 @@ if (nrow(allBckps)) {
         # We want to make sure that no invalid version of the object lingers
         rm(list = c(nm))
         if (ext == "fasta") {
-          rm(fastas_reloaded)
+          suppressMessages(rm(fastas_reloaded))
         }
       }
     }
@@ -705,14 +837,14 @@ if (length(drs)) {
   if (cleanUpWD) {
     for (dr in drs) { #dr <- drs[1L]
       tst <- try(unlink(dr, force = TRUE), silent = TRUE)
-      if (inherits(tst, " try-error") || tst != 0L) {
+      if (inherits(tst, " try-error") || (tst != 0L)) {
         shell(paste0("RMDIR /S /Q \"", dr, "\""), mustWork = FALSE)
       }
-      if (inherits(tst, " try-error") || tst != 0L) {
+      if (inherits(tst, " try-error") || (tst != 0L)) {
         fls <- list.files(dr, full.names = TRUE, recursive = TRUE)
         if (length(fls)) { invisible(lapply(fls, unlink, force = TRUE)) }
         tst <- try(unlink(dr, force = TRUE), silent = TRUE)
-        if (inherits(tst, " try-error") || tst != 0L) {
+        if (inherits(tst, " try-error") || (tst != 0L)) {
           shell(paste0("RMDIR /S /Q \"", dr, "\""), mustWork = FALSE)
         }
       }

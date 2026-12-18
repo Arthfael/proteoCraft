@@ -15,6 +15,16 @@ if (shinyOpt == shinyOpts[2L]) {
   run_App %<o% c("myApp <- shiny::shinyApp(ui, server, options = list(height = \"100%\", width = \"100%\", launch.browser = TRUE))",
                  "print(myApp)")
 }
+#
+tblCallBack %<o% htmlwidgets::JS("// Buttons
+table.on('click', 'button', function() {
+  Shiny.setInputValue('dt_event', { type: 'button', id: this.id }, { priority: 'event' });
+});
+// Dropdowns
+table.on('change', 'select', function() {
+  Shiny.setInputValue('dt_event', { type: 'select', id: this.id, value: this.value }, { priority: 'event' });
+});
+")
 
 # Create Excel formatting styles
 # These styles are used later down when writing Excel tables
