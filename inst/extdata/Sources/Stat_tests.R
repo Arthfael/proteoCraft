@@ -581,7 +581,6 @@ if (length(whSingle)) {
   #
   # - Reproducibility-Optimized Test Statistic (ROTS)
   if (requireNamespace("ROTS")) { #... equivalent to if (pkgsCheck["ROTS"]) { ... }
-    bioc_req <- base::union(bioc_req, "ROTS")
     cat("   - ROTS tests\n")
     if (!exists("ROTS_res")) {
       if (file.exists(backupFls["ROTS"])) {

@@ -1,13 +1,9 @@
 #### Sub-Cellular localisation analysis
-if (Annotate && LocAnalysis) {
+if (Annotate && LocAnalysis && pkgsCheck["SubCellLoc"]) {
   cat("Sub-Cellular localisation analysis:\n")
   dir <- paste0(wd, "/pRoloc")
   if (!dir.exists(dir)) { dir.create(dir, recursive = TRUE) }
-  packs <- c("pRoloc", "pRolocGUI") # We will not use pRolocGUI as it seems to be using an outdated version of shinydashboardPlus (specifically a retired function)
-  for (pack in packs) { #pack <- packs[1L]
-    bioc_req <- base::union(bioc_req, pack)
-    biocInstall(pack)
-  }
+  #
   parse.Param.aggreg.2("Ratios.Groups.Ref.Aggregate.Level", "SubCellFracAggr", "Com")
   # Impute missing values
   AllKol <- paste0(prtRfRoot, RSA$values)
@@ -196,7 +192,7 @@ Example: \"GO:0031012;2\"
             wghts <- pRoloc::classWeights(MSnData, fcol = "markers")
             wghts <- wghts[wghts < 1]
             params <- suppressMessages(suppressWarnings(pRoloc::svmOptimisation(MSnData, "markers", times = 10L, xval = 5L,
-			                                                                    class.weights = wghts, verbose = TRUE)))
+                                                                                class.weights = wghts, verbose = TRUE)))
             # The line above takes a millenium and a half
             # Unfortunately it cannot be parallelized or optimized easily without rewriting pRoloc
             # But this loop could be parallelized at least
@@ -402,12 +398,12 @@ Example: \"GO:0031012;2\"
       ttl <- paste0("Distribution of ", sub(" - $", " values", log2(SSD)))
       plot <- ggplot2::ggplot(testI) +
         ggplot2::geom_area(ggplot2::aes(x = Intensity, y = value, fill = variable, group = variable,
-                           colour = variable), alpha = 0.25) +
+                                        colour = variable), alpha = 0.25) +
         ggplot2::scale_color_viridis_d(begin = 0.25) +
         ggplot2::scale_fill_viridis_d(begin = 0.25) +
         ggplot2::geom_vline(data = test2, ggplot2::aes(xintercept = value), linetype = "dashed", color = "grey") +
         ggplot2::ggtitle(ttl) + ggplot2::theme_bw() +
-		ggplot2::theme(legend.position = "none", strip.text.y = ggplot2::element_text(angle = 0)) +
+        ggplot2::theme(legend.position = "none", strip.text.y = ggplot2::element_text(angle = 0)) +
         ggplot2::scale_y_continuous(limits = c(0, max(testI$value)*1.1), expand = c(0L, 0L))
       plot <- if (length(a) == 1L) { plot + ggplot2::facet_wrap(stats::as.formula(paste0("~", a))) } else {
         plot + ggplot2::facet_grid(stats::as.formula(paste0(a[1L], "~", paste(a[2L:length(a)], collapse = "+"))))
@@ -537,14 +533,14 @@ Example: \"GO:0031012;2\"
               temp2 <- aggregate(temp[, c("x", "Angle", "Size")], list(temp$Entity), unique)
               colnames(temp2) <- c("Entity", "X", "Angle", "Size")
               temp3 <- aggregate(temp$y, list(temp[[SubCellFracAggr$aggregate]]), \(x) { list(Min = min(x),
-                                                                                                     Max = max(x)+1) })
+                                                                                              Max = max(x)+1) })
               colnames(temp3) <- c("Samples group", "x")
               temp3[, c("Min", "Max")] <- apply(temp3$x, 2L, as.numeric)
               temp3$Mean <- apply(temp3[, c("Min", "Max")], 1L, mean)
               temp3[, SubCellFracAggr$names] <- Isapply(strsplit(as.character(temp3$`Samples group`), "___"), unlist)
               temp3$`Sample group` <- cleanNms(temp3$`Samples group`)
               temp4 <- aggregate(temp$y, list(temp[[SubCellFracAggr2$aggregate]]), \(x) { list(Min = min(x),
-                                                                                                      Max = max(x)+1) })
+                                                                                               Max = max(x)+1) })
               colnames(temp4) <- c("Samples group 2", "x")
               temp4[, c("Min", "Max")] <- apply(temp4$x, 2L, as.numeric)
               temp4$Mean <- apply(temp4[, c("Min", "Max")], 1L, mean)

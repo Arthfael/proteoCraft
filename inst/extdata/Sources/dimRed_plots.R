@@ -375,7 +375,6 @@ if ((length(filt) > 2L) && (length(kol) > 2L)) {
     #
     if (requireNamespace("Rtsne")) { #... equivalent to if (pkgsCheck["Rtsne"]) { ... }
       cat("t-SNE plots, by protein group\n")
-      cran_req <- base::union(cran_req, "Rtsne")
       tsne <- try(Rtsne(dimRedDat, dims = 3L, perplexity = 30L, verbose = TRUE, max_iter = 500L), silent = TRUE)
       my_little_Dir <- paste0(wd, "/Dimensionality red. plots/t-SNE")
       if (!dir.exists(my_little_Dir)) { dir.create(my_little_Dir, recursive = TRUE) }
@@ -473,7 +472,6 @@ if ((length(filt) > 2L) && (length(kol) > 2L)) {
     #
     if (requireNamespace("umap")) { #... equivalent to if (pkgsCheck["UMAP"]) { ... }
       cat("UMAP plots, by protein group\n")
-      cran_req <- base::union(cran_req, "umap")
       UMAP <- try(umap(dimRedDat, n_components = 3L), silent = TRUE)
       my_little_Dir <- paste0(wd, "/Dimensionality red. plots/UMAP")
       if (!dir.exists(my_little_Dir)) { dir.create(my_little_Dir, recursive = TRUE) }

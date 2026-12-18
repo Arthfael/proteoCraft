@@ -3,11 +3,7 @@ warning("Please, me dude: re-write me, this is getting ugly...")
 setwd(wd)
 if (Annotate && (enrichGO || globalGO)) {
   cat("Gene Ontology terms enrichment analysis\n")
-  packs <- c("GO.db", "topGO")
-  for (pack in packs) {
-    bioc_req <- unique(c(bioc_req, pack))
-    biocInstall(pack)
-  }
+  #
   GO_Plots <- list()
   Reg_GO_terms <- list()
   GO_enrich.dat <- list()

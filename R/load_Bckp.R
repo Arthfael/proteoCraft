@@ -11,18 +11,16 @@
 #' @param backup The backup file to reload. If missing, opens a popup selection window.
 #' @param startDir Here you can specify the directory in which the selection window will start.
 #' @param clean If set to TRUE (default), will first remove all objects existing in the current environment.
-#' @param loadPack Should we load packages? Default = FALSE
 #'
 #' @export
 
 load_Bckp <- function(backup,
                       startDir,
-                      clean = TRUE,
-                      loadPack = FALSE) {
+                      clean = TRUE) {
   # Cleanup workspace here
   TESTING <- FALSE
   #DefArg(load_Bckp);TESTING <- TRUE
-  if (clean) { suppressWarnings(rm(list = base::setdiff(ls(), c("TESTING", "clean", "loadPack")), envir = .GlobalEnv)) }
+  if (clean) { suppressWarnings(rm(list = base::setdiff(ls(), c("TESTING", "clean")), envir = .GlobalEnv)) }
   misFun <- if (TESTING) {
     # Note:
     # This is not a perfect alternative to missing but will work in most cases, unless x matches a function imported by a package
@@ -108,20 +106,8 @@ load_Bckp <- function(backup,
   }
   allCores <- parallel::detectCores()
   maxCores <- max(c(round(allCores*0.95)-1L, 1L)) # New slightly more conservative default
-  if (exists("cran_req") && ("data.table" %in% cran_req)) { data.table::setDTthreads(threads = maxCores) }
+  try(data.table::setDTthreads(threads = maxCores), silent = TRUE)
   library(proteoCraft)
-  if (loadPack) {
-    if (exists("cran_req")) {
-      for (pack in cran_req) {
-        if (!requireNamespace(pack)) { warning(paste0("Package \"", pack, "\" isn't installed!")) }
-      }
-    }
-    if (exists("bioc_req")) {
-      for (pack in bioc_req) {
-        if (!requireNamespace(pack)) { warning(paste0("Package \"", pack, "\" isn't installed!")) }
-      }
-    }
-  }
   # Check N.clust parameter validity
   if ("N.clust" %in% .obj) {
     N.clust <- try(as.integer(N.clust), silent = TRUE)
@@ -129,7 +115,7 @@ load_Bckp <- function(backup,
       N.clust <- maxCores
     }
     assign("N.clust", N.clust, envir = .GlobalEnv) # Export
-    if (exists("cran_req") && ("data.table" %in% cran_req)) { data.table::setDTthreads(threads = N.clust) }
+    try(data.table::setDTthreads(threads = N.clust), silent = TRUE)
   }
   # Re-create parallel cluster
   usePar <- all(c("parClust", "N.clust") %in% .obj)

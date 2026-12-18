@@ -26,19 +26,6 @@ if (!exists("validLogicPar")) {
   source(Src)
 }
 
-# Optional code for loading packages onto the cluster - set loadpack to TRUE to run it
-# (can take a while to run)
-if (!validLogicPar("loadpack")) { loadpack <- FALSE }
-if (loadpack) {
-  pkgs <- c()
-  if (exists("cran_req")) { pkgs <- base::union(pkgs, cran_req) }
-  if (exists("bioc_req")) { pkgs <- base::union(pkgs, bioc_req) }
-  if (length(pkgs)) {
-    parallel::clusterExport(parClust, "pkgs", envir = environment())
-    invisible(parallel::clusterCall(parClust, \() { lapply(pkgs, requireNamespace) }))
-  }
-}
-
 # Internal, for when testing: re-run script to load local versions of proteoCraft functions
 if (!exists("useLocalFun")) { useLocalFun %<o% FALSE }
 if (useLocalFun && exists("locPkgPath") && dir.exists(locPkgPath)) {

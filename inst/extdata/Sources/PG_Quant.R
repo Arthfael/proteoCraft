@@ -249,7 +249,6 @@ msg <- if (post_ReNorm_reRun) {  " -> Protein groups re-quantitation from back-n
 } else { " -> Starting protein groups quantitation...\n" }
 cat(msg)
 #parallel::stopCluster(parClust)
-#loadpack <- TRUE #loadpack <- FALSE
 #source(parSrc)
 quantArgs2 <- quantArgs
 if (post_ReNorm_reRun) {
