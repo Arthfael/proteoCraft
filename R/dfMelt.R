@@ -37,13 +37,14 @@ dfMelt <- function(df,
                    id.vars,
                    asDT = FALSE,
                    .depth = 0L) {
+  #DefArg(dfMelt)
   #df <- as.data.frame(matrix(rnorm(1000L), ncol = 10L))
   #df <- temp; ColNames <- c("Label", "Sample", "value"); id.vars <- "Rowname"
   if (missing(id.vars) || is.null(id.vars)) { id.vars <- c() }
   l_IDvars <- length(id.vars)
   colTst <- !missing(ColNames)
   if (.depth || (!colTst || is.null(ColNames) || (!length(ColNames)))) {
-    ColNames <- c(id.vars, "variable", "value")
+    ColNames <- c(id.vars, "value", "variable")
   }
   stopifnot(is.logical(asDT),
             length(asDT) == 1L,
@@ -96,9 +97,9 @@ dfMelt <- function(df,
     ids <- df[, id.vars, drop = FALSE]
     df <- df[, base::setdiff(colnames(df), id.vars), drop = FALSE]
   }
-  df <- utils::stack(df)[, 2L:1L]
-  nc <- ncol(df)
-  stopifnot(length(ColNames) == l_IDvars + nc)
+  nc <- ncol(df) # Update
+  df <- utils::stack(df)
+  stopifnot(length(ColNames) == l_IDvars + ncol(df))
   colnames(df) <- ColNames[(1L + l_IDvars):length(ColNames)]
   if (l_IDvars) {
     colnames(ids) <- ColNames[1L:l_IDvars]

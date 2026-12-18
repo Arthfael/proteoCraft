@@ -44,11 +44,18 @@ tmp <- data.frame(Path = fastas,
                   Name = basename(fastas),
                   Dir = dirname(fastas),
                   Contaminant = FALSE)
-fastasTbl <- if (!exists("fastasTbl")) {
-  tmp
+if (exists("fastasTbl")) {
+  if ((!"Path" %in% colnames(fastasTbl)) && ("Full" %in% colnames(fastasTbl))) {
+    fastasTbl$Path <- fastasTbl$Full
+  }
+  fastasTbl <- if (all(c("Path", "Name", "Dir", "Contaminant") %in% colnames(fastasTbl))) {
+    rbind(fastasTbl[, c("Path", "Name", "Dir", "Contaminant")],
+          tmp[!tmp$Path %in% fastasTbl$Path,])
+  } else {
+    tmp
+  }
 } else {
-  rbind(fastasTbl[, c("Path", "Name", "Dir", "Contaminant")],
-        tmp[!tmp$Path %in% fastasTbl$Path,])
+  fastasTbl <- tmp
 }
 fastasTbl %<o% fastasTbl
 
@@ -714,7 +721,6 @@ while ((!runKount) && (!exists("appRunTest"))) {
   shinyCleanup()
   runKount <- runKount+1L
 }
-stop()
 annotTbl <- annotTbl[file.exists(annotTbl$Path),]
 isContaminant <- setNames(fastasTbl$Contaminant, fastasTbl$Path)
 Annotate %<o% (nrow(annotTbl) > 0L)

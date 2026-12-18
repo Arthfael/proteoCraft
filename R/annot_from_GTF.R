@@ -24,6 +24,7 @@ annot_from_GTF <- \(file,
   #file <- paste0(annotDir, "/genomic.gtf")
   #file <- paste0(annotDir, "/genomic.gff")
   #file <- grep("\\.g[tf]f$", AnnotFls, value = TRUE)[1L]
+  #file <- AnnotFlsTbl$Path[i]
   misFun <- if (TESTING) {
     # Note:
     # This is not a perfect alternative to missing but will work in most cases, unless x matches a function imported by a package 
