@@ -25,7 +25,7 @@ PD_to_MQ(
 
 \item{Isobaric}{Are there isobaric labelling reporter intensity columns in the table? Default = FALSE}
 
-\item{Label}{This parameter is required if Isobaric is set to TRUE. Accepted values are: "TMT0plex", "TMTpro0plex", "TMT2plex", "TMT6to11plex", "TMTpro16plex", "iodoTMT6plex", "iodoTMT6plex", "aminoxyTMT0plex", "aminoxyTMT6plex", "iTRAQ4plex" or "iTRAQ8plex"}
+\item{Label}{This parameter is required if Isobaric is set to TRUE. Currently accepted values are: "TMT0plex", "TMTpro0plex", "TMT2plex", "TMT6to11plex", "TMTpro16plex", "iodoTMT6plex", "iodoTMT6plex", "aminoxyTMT0plex", "aminoxyTMT6plex", "iTRAQ4plex" or "iTRAQ8plex"}
 
 \item{filter}{If set to TRUE, this will remove all PSMs flagged as "Rejected". Default = FALSE}
 

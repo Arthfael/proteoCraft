@@ -14,7 +14,7 @@ alphaDIA_to_MQ(
 )
 }
 \arguments{
-\item{alphaDIA_fl}{External alphaDIA precursors.tsv file.}
+\item{alphaDIA_fl}{Path to a alphaDIA precursors.tsv file.}
 
 \item{Fixed.mods}{A vector of those Fixed modifications which will not be reported in the results (reported by alphaDIA, but MQ ignores them). Default = "Carbamidomethyl"}
 

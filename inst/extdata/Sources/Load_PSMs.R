@@ -16,8 +16,9 @@ dbDir <- locDirs$Path[match("Fasta files", locDirs$Folder)]
 
 # Let's load us some PSMs!
 # Process sequentially all input directories
-psmSrcs <- setNames(paste0(libPath, "/extdata/Sources/Load_PSMs_", c("MQ", "DiaNN", "FP"), ".R"),
-                     c("MQ", "DiaNN", "FP"))
+srchEngTags <- c("MQ", "DiaNN", "FP", "SN", "SL", "TBL")
+psmSrcs <- setNames(paste0(libPath, "/extdata/Sources/Load_PSMs_", srchEngTags, ".R"),
+                    srchEngTags)
 for (dir_i in 1L:l_inDirs) { #dir_i <- 1L #dir_i <- 2L
   cat(paste0("\n -> Processing input folder",
              c("", paste0(" #", dir_i))[(l_inDirs > 1L)+1L],
@@ -37,11 +38,16 @@ for (dir_i in 1L:l_inDirs) { #dir_i <- 1L #dir_i <- 2L
     #rstudioapi::documentOpen(psmSrcs["FP"])
     source(psmSrcs["FP"])
   }
-  if (SearchSoft[dir_i] == "PROTEOMEDISCOVERER") { stop("This part has not yet been re-written for Proteome Discoverer!") }
-  if (SearchSoft[dir_i] == "ALPHADIA") { stop("This part has not yet been re-written for alphaDIA!") }
-  if (SearchSoft[dir_i] == "SPECTRONAUT") { stop("This part has not yet been re-written for Spectronaut!") }
-  if (SearchSoft[dir_i] == "PEAKS") { stop("This part has not yet been re-written for Peaks!") }
-  if (SearchSoft[dir_i] == "SKYLINE") { stop("This part has not yet been re-written for Skyline (besides, would you really want to use Skyline for this?)") }
+  if (SearchSoft[dir_i] %in% c("PROTEOMEDISCOVERER", "SPECTRONAUT", "ALPHADIA", "PEAKS", "SAGE", "SCAFFOLD")) {
+    #rstudioapi::documentOpen(psmSrcs["TBL"])
+    source(psmSrcs["TBL"])
+  }
+  if (SearchSoft[dir_i] == "SKYLINE") {
+    # Placeholder: the source doesn't exist yet
+    stop("This part has not yet been re-written for Skyline (besides, would you really want to use Skyline for this?)")
+    #rstudioapi::documentOpen(psmSrcs["SL"])
+    source(psmSrcs["SL"])
+  }
   cat("\n\n")
 }
 #
@@ -115,36 +121,41 @@ MatMet_Search %<o% setNames(lapply(1L:l_inDirs, \(x) {
 #cat(paste(unlist(MatMet_Search), collapse = "\n"), "\n")
 #  - Fastas
 fastas_map %<o% list(Original = setNames(lapply(searchOutputs, \(x) {
-  normalizePath(x$Fastas, "/", FALSE)
+  myFastas <- x$Fastas
+  myFastas <- myFastas[!is.na(myFastas)]
+  if (!length(myFastas)) { return() }
+  normalizePath(myFastas, "/", FALSE)
 }), inDirs))
 orig_fastas <- fastas <- unique(unlist(fastas_map))
-w <- which(!file.exists(fastas))
-if (length(w)) {
-  fastas2 <- fastas
-  dflt <- dbDir
-  for (i in w) {
-    cat(paste0(" - Fasta file ", fastas[i], " has been relocated since the search",
-               c(" was", "es were")[(l_inDirs > 1L)+1L],
-               " run and could not be located automatically.\n   Prompting user...\n"))
-    tmp <- c()
-    while (!length(tmp)) {
-      tmp <- rstudioapi::selectFile(paste0("Select missing fasta file ", fastas[i]),
-                                    path = dflt,
-                                    filter = "fasta file (*.fasta|*.fas|*.fa|*.faa|*.fasta.fas|*.txt)")
+if (length(fastas)) {
+  w <- which(!file.exists(fastas))
+  if (length(w)) {
+    fastas2 <- fastas
+    dflt <- dbDir
+    for (i in w) {
+      cat(paste0(" - Fasta file ", fastas[i], " has been relocated since the search",
+                 c(" was", "es were")[(l_inDirs > 1L)+1L],
+                 " run and could not be located automatically.\n   Prompting user...\n"))
+      tmp <- c()
+      while (!length(tmp)) {
+        tmp <- rstudioapi::selectFile(paste0("Select missing fasta file ", fastas[i]),
+                                      path = dflt,
+                                      filter = "fasta file (*.fasta|*.fas|*.fa|*.faa|*.fasta.fas|*.txt)")
+      }
+      fastas2[i] <- normalizePath(tmp, "/")
     }
-    fastas2[i] <- normalizePath(tmp, "/")
+    fastas <- fastas2
   }
-  fastas <- fastas2
-}
-fastas_map$Actual <- setNames(lapply(names(fastas_map$Original), \(nm) {
-  fastas[match(fastas_map$Original[[nm]], orig_fastas)]
-}), names(fastas_map$Original))
-fastas %<o% unique(fastas)
-if (exists("loadInt") && loadInt && exists("intPrtFst") && file.exists(intPrtFst)) { # Load from input popup at start
-  fastas <- base::union(fastas, intPrtFst)
-}
-if (exists("fastas_reloaded") && file.exists(fastas_reloaded)) { # Re-load from detected local backup
-  fastas <- base::union(fastas, fastas_reloaded)
+  fastas_map$Actual <- setNames(lapply(names(fastas_map$Original), \(nm) {
+    fastas[match(fastas_map$Original[[nm]], orig_fastas)]
+  }), names(fastas_map$Original))
+  fastas %<o% unique(fastas)
+  if (exists("loadInt") && loadInt && exists("intPrtFst") && file.exists(intPrtFst)) { # Load from input popup at start
+    fastas <- base::union(fastas, intPrtFst)
+  }
+  if (exists("fastas_reloaded") && file.exists(fastas_reloaded)) { # Re-load from detected local backup
+    fastas <- base::union(fastas, fastas_reloaded)
+  }
 }
 
 #  - FracMap

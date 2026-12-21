@@ -24,6 +24,10 @@ table.on('click', 'button', function() {
 table.on('change', 'select', function() {
   Shiny.setInputValue('dt_event', { type: 'select', id: this.id, value: this.value }, { priority: 'event' });
 });
+// Checkboxes
+table.on('change', 'input[type=\"checkbox\"]', function() {
+  Shiny.setInputValue('dt_event', { type: 'checkbox', id: this.id, value: this.checked }, { priority: 'event' });
+});
 ")
 
 # Create Excel formatting styles

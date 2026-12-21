@@ -4,9 +4,6 @@
 .workflow_imports <- function() {
   annotate::filterGOByOntology
   annotate::getGOTerm
-  Biobase::package.version
-  Biobase::AnnotatedDataFrame
-  Biobase::rowMax
   BiocGenerics::Ontology
   BiocGenerics::toTable
   bslib::navset_tab
@@ -49,13 +46,6 @@
   matrixStats::rowMins
   mgcv::gam
   mgcv::s
-  MSnbase::MSnSet
-  MSnbase::FeaturesOfInterest
-  MSnbase::featureNames
-  MSnbase::description
-  MSnbase::foi
-  MSnbase::plot
-  MSnbase::fData
   msqrob2::msqrob
   msqrob2::hypothesisTest
   MSstats::dataProcess
@@ -66,22 +56,6 @@
   png::readPNG
   pROC::roc
   pROC::ggroc
-  pRoloc::addMarkers
-  pRoloc::mrkHClust
-  pRoloc::getMarkerClasses
-  pRoloc::mrkConsProfiles
-  pRoloc::plotConsProfiles
-  pRoloc::plot2D
-  pRoloc::addLegend
-  pRoloc::highlightOnPlot
-  pRoloc::QSep
-  pRoloc::levelPlot
-  pRoloc::classWeights
-  pRoloc::svmOptimisation
-  pRoloc::getParams
-  pRoloc::svmClassification
-  pRoloc::getPredictions
-  pRoloc::pRolocmarkers
   qvalue::pi0est
   qvalue::qvalue
   RColorBrewer::brewer.pal

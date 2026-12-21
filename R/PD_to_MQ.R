@@ -15,7 +15,7 @@
 #' @param Fixed.mods Fixed modifications which will not be reported in the results (PD reports isobaric tags and fixed modifications, MQ ignores them). Default covers "TMT0plex" to "TMT11plex", "iTRAQ0plex" to "iTRAQ8plex", "Carbamidomethyl" and "N-Ethylmaleimide".
 #' @param Abs.quant.col Default = "Area". If not provided, and if reporter intensities are available, we will sum those instead. 
 #' @param Isobaric Are there isobaric labelling reporter intensity columns in the table? Default = FALSE
-#' @param Label This parameter is required if Isobaric is set to TRUE. Accepted values are: "TMT0plex", "TMTpro0plex", "TMT2plex", "TMT6to11plex", "TMTpro16plex", "iodoTMT6plex", "iodoTMT6plex", "aminoxyTMT0plex", "aminoxyTMT6plex", "iTRAQ4plex" or "iTRAQ8plex"
+#' @param Label This parameter is required if Isobaric is set to TRUE. Currently accepted values are: "TMT0plex", "TMTpro0plex", "TMT2plex", "TMT6to11plex", "TMTpro16plex", "iodoTMT6plex", "iodoTMT6plex", "aminoxyTMT0plex", "aminoxyTMT6plex", "iTRAQ4plex" or "iTRAQ8plex"
 #' @param filter If set to TRUE, this will remove all PSMs flagged as "Rejected". Default = FALSE
 #' @param MaxRank Will only accept search engine ranks lower or equal to the value of this parameter (default = 1)
 #' 
@@ -179,7 +179,8 @@ PD_to_MQ <- function(PD,
   EV$Proteins <- gsub("; ", ";", PD$"Protein Accessions")
   EV$PEP <- PD$"Percolator PEP"
   EV$"Missed cleavages" <- PD$"# Missed Cleavages"
-  EV$"Raw file" <- sub("\\.raw$", "", PD$"Spectrum File", ignore.case = TRUE)
+  EV$"Raw file path" <- gsub("\\\\", "/", PD$"Spectrum File")
+  EV$"Raw file" <- sub("\\.(raw|mz(X?ML|Data)|MGF)$", "", sub(".*/", "", EV$"Raw file path"), ignore.case = TRUE)
   EV$"Retention time" <- PD$"RT [min]"
   # For some peptides, we sometimes have a better estimate of Retention Time, as the apex of the peak could be detected:
   # This should not change the value by more than 1-2 min
@@ -267,10 +268,10 @@ PD_to_MQ <- function(PD,
   # Sometimes several search engines were used; are they creating duplicates?
   if (("Identifying Node" %in% colnames(PD)) && (length(unique(PD$"Identifying Node")) > 1L)) {
     EV$"Search Engine" <- PD$"Identifying Node"
-    EV$test <- do.call(paste, c(EV[, c("Modified sequence", "Charge", "Retention time", "Raw file", "MS/MS scan number")], sep = "_-_"))
+    EV$test <- do.call(paste, c(EV[, c("Modified sequence", "Charge", "Retention time", "Raw file path", "MS/MS scan number")], sep = "_-_"))
     evtemp <- data.frame(test = unique(EV$test))
-    evtemp[, c("Modified sequence", "Charge", "Retention time", "Raw file", "MS/MS scan number")] <- Isapply(strsplit(unique(evtemp$test), "_-_"), unlist)
-    evtemp$Spectrum <- do.call(paste, c(evtemp[, c("Raw file", "MS/MS scan number")], sep = "_-_"))
+    evtemp[, c("Modified sequence", "Charge", "Retention time", "Raw file path", "MS/MS scan number")] <- Isapply(strsplit(unique(evtemp$test), "_-_"), unlist)
+    evtemp$Spectrum <- do.call(paste, c(evtemp[, c("Raw file path", "MS/MS scan number")], sep = "_-_"))
     evtemp$Identification <- do.call(paste, c(evtemp[, c("Modified sequence", "Charge")], sep = "_-_"))
     test <- aggregate(evtemp$Identification, list(evtemp$Spectrum), length)
     w <- which(test$x > 1L)
@@ -317,5 +318,6 @@ PD_to_MQ <- function(PD,
   }
   EV$Type <- "MULTI-MSMS"
   EV$id <- 1L:nrow(EV)
-  return(list(Evidences = EV, PTMs = Modifs))
+  return(list(Evidences = EV,
+              PTMs = Modifs))
 }

@@ -2,10 +2,10 @@
 requireNamespace("data.table")
 #
 SSH_on %<o% FALSE
-fastas <- unique(normalizePath(fastas, "/", FALSE)) # Only full paths!
-#fastas <- fastas$Path
 #
-# Function to only display the useful part of paths
+# Functions
+# =========
+# - Function to only display the useful part of paths
 pathAbbr <- \(paths) {
   #pathAbbr(c("C:/Users/Default/Documents/A.txt", "C:/Users/Default/Documents/B.txt"))
   #pathAbbr(c("C:/Users/Default/Documents/B.txt", "C:/Users/Default/Documents/B.gff"))
@@ -15,7 +15,7 @@ pathAbbr <- \(paths) {
   l <- length(paths)
   if (!l) { return("") }
   wOK <- which((nchar(paths) > 0L) & file.exists(paths))
-  wNope <- which((nchar(paths) == 0L) | !file.exists(paths))
+  wNope <- which((nchar(paths) == 0L) | (!file.exists(paths)))
   l1 <- length(wOK)
   res <- rep("", l)
   if (!l1) { return(res) }
@@ -40,274 +40,11 @@ pathAbbr <- \(paths) {
   }
   return(res)
 }
-tmp <- data.frame(Path = fastas,
-                  Name = basename(fastas),
-                  Dir = dirname(fastas),
-                  Contaminant = FALSE)
-if (exists("fastasTbl")) {
-  if ((!"Path" %in% colnames(fastasTbl)) && ("Full" %in% colnames(fastasTbl))) {
-    fastasTbl$Path <- fastasTbl$Full
-  }
-  fastasTbl <- if (all(c("Path", "Name", "Dir", "Contaminant") %in% colnames(fastasTbl))) {
-    rbind(fastasTbl[, c("Path", "Name", "Dir", "Contaminant")],
-          tmp[!tmp$Path %in% fastasTbl$Path,])
-  } else {
-    tmp
-  }
-} else {
-  fastasTbl <- tmp
-}
-fastasTbl %<o% fastasTbl
-
-if (exists("isContaminant")) {
-  fastasTbl$Contaminant <- as.logical(isContaminant[fastasTbl$Path])
-}
-fastasTbl$Contaminant[is.na(fastasTbl$Contaminant)] <- FALSE
-fastasTbl$Loc <- c("Local", "Cluster")[grepl("^/+nfs/", fastasTbl$Dir)+1L]
-fastasTbl$Exists <- file.exists(fastasTbl$Path)
-fastasTbl$ExistsHere <- file.exists(paste0(wd, "/", fastasTbl$Name))
-w1 <- which((fastasTbl$ExistsHere) & (fastasTbl$Loc == "Cluster")) # Conflict between here and cluster
-if (length(w1)) {
-  if (!SSH_on) {
-    msg <- "SSH session required\nEnter host name!"
-    sshost <- svDialogs::dlg_input(msg)$res
-    sshsess <- ssh::ssh_connect(sshost)
-    kount <- 1L
-    while ((kount < 5L) && (!inherits(sshsess, "ssh_session"))) {
-      sshsess <- ssh::ssh_connect(sshost)
-      kount <- kount + 1L
-    }
-    #print(sshsess)
-    SSH_on <- inherits(sshsess, "ssh_session")
-  }
-  if (SSH_on) {
-    tst1 <- tools::md5sum(fastasTbl$Name[w1])
-    tst2 <- vapply(fastasTbl$Path[w1], \(x) { #x <- fastasTbl$Path[w1[1L]]
-      gsub(" .*", "", capture.output(ssh::ssh_exec_wait(sshsess, paste0("md5sum \"", x, "\"")))[1L])
-    }, "")
-    w1y <- w1[tst1 == tst2]
-    w1n <- w1[tst1 != tst2]
-    fastasTbl$Exists[w1n] <- FALSE
-    fastasTbl$ExistsHere[w1y] <- fastasTbl$Exists[w1y] <- TRUE
-    fastasTbl$Path[w1y] <- paste0(wd, "/", fastasTbl$Name[w1y])
-    fastasTbl$Dir[w1y] <- wd
-    fastasTbl$Loc[w1y] <- "Local"
-  }
-}
-w2 <- which((!fastasTbl$Exists) & (fastasTbl$Loc == "Local")) # Local but not found...
-if (length(w2)) {
-  w2o <- w2[file.exists(paste0(wd, "/", fastasTbl$Name[w2]))] # ... and are currently in the data processing folder...
-  if (length(w2o)) {
-    tst <- (length(w2o) == 1L)+1L
-    msg <- paste0(c("Several", "One")[tst], " Fasta file", c("s", "")[tst], " used to search the data w", c("ere", "as")[tst],
-                  " not found at the original location, but ", c("are", "is")[tst], " present in the temporary data processing folder:\n",
-                  paste(paste0(" - \"", fastasTbl$Path[w2o], "\""), collapse = "\n"))
-    cat(msg)
-    fastasTbl$Dir[w2o] <- wd
-    fastasTbl$Path[w2o] <- paste0(wd, "/", fastasTbl$Name[w2o])
-    fastasTbl$Exists[w2o] <- fastasTbl$ExistsHere[w2o] <- TRUE
-    w2 <- which((!fastasTbl$Exists) & (fastasTbl$Loc == "Local"))
-  }
-}
-if (length(w2)) {
-  fls <- unlist(lapply(inDirs, list.files, full.names = TRUE))
-  flNms <- basename(fls)
-  w2i <- w2[fastasTbl$Name[w2] %in% flNms] # ... or the input folder...
-  if (length(w2i)) {
-    tst <- (length(w2i) == 1L)+1L
-    msg <- paste0(c("Several", "One")[tst], " Fasta file", c("s", "")[tst], " used to search the data w", c("ere", "as")[tst],
-                  " not found at the original location, but ", c("are", "is")[tst], " present in the input folder:\n",
-                  paste(paste0(" - \"", fastasTbl$Path[w2i], "\""), collapse = "\n"))
-    warning(msg)
-    fastasTbl$Path[w2i] <- vapply(fastasTbl$Name[w2], \(x) { fls[match(x, flNms)] }, "")
-    fastasTbl$Dir[w2i] <- dirnames(fastasTbl$Path[w2i])
-    fastasTbl$Exists[w2i] <- fastasTbl$ExistsHere[w2i] <- TRUE
-    w2 <- which((!fastasTbl$Exists) & (fastasTbl$Loc == "Local"))
-  }
-}
-if (length(w2)) {
-  # ... the ones which were not found should be located one by one by the user!!!
-  dfltDr <- wd
-  for (i in w2) { #i <- 1L
-    tmp <- rstudioapi::selectFile(paste0("Select missing fasta ", fastasTbl$Name[i]), path = wd)
-    tmp <- sub("^~", normalizePath(Sys.getenv("HOME"), winslash = "/"), tmp)
-    fastasTbl$Dir[i] <- dfltDr <- dirname(tmp)
-    fastasTbl$Path[i] <- tmp
-    fastasTbl$Name[i] <- basename(tmp)
-    fastasTbl$Exists[i] <- fastasTbl$ExistsHere[i] <- TRUE
-    fastasTbl$Loc[i] <- "Local"
-  }
-}
-w3 <- which((!fastasTbl$ExistsHere) & fastasTbl$Exists) # These exist in the current directory but not at the original location stipulated in their path
-if (length(w3)) {
-  fs::file_copy(fastasTbl$Path[w3], wd)
-  fastasTbl$ExistsHere[w3] <- TRUE
-  nwFast3 <- paste0(wd, "/", fastasTbl$Name[w3])
-  w3m <- which(fastas_map$Actual %in% fastasTbl$Path[w3])
-  m3 <- match(fastas_map$Actual[w3m], fastasTbl$Path[w3])
-  fastas_map$Actual[w3m] <- nwFast3[m3]
-  fastasTbl$Path[w3] <- nwFast3
-  fastasTbl$Dir[w3] <- wd
-}
-w4 <- which((!fastasTbl$ExistsHere) & (fastasTbl$Loc == "Cluster")) # These do not exist here but are on the cluster
-if (length(w4)) {
-  if (!SSH_on) {
-    msg <- "SSH session required\nEnter host name!"
-    sshost <- svDialogs::dlg_input(msg)$res
-    sshsess <- ssh::ssh_connect(sshost)
-    kount <- 1L
-    while ((kount < 5L) && (!inherits(sshsess, "ssh_session"))) {
-      sshsess <- ssh::ssh_connect(sshost)
-      kount <- kount + 1L
-    }
-    #print(sshsess)
-    SSH_on <- inherits(sshsess, "ssh_session")
-  }
-  if (SSH_on) {
-    tst <- try(ssh::scp_download(sshsess, fastasTbl$Path[w4], wd), silent = TRUE)
-    w4y <- w4[file.exists(paste0(wd, "/", fastasTbl$Name[w4]))]
-    w4n <- w4[!file.exists(paste0(wd, "/", fastasTbl$Name[w4]))]
-    if (length(w4y)) {
-      fastasTbl$ExistsHere[w4y] <- fastasTbl$Exists[w4y] <- TRUE
-      fastasTbl$Path[w4y] <- paste0(wd, "/", fastasTbl$Name[w4y])
-      fastasTbl$Dir[w4y] <- wd
-      fastasTbl$Loc[w4y] <- "Local"
-    }
-    if (length(w4n)) {
-      dfltDr <- wd
-      for (i in w4n) { #i <- 1L
-        tmp <- rstudioapi::selectFile(paste0("Select missing fasta ", fastasTbl$Name[i]), path = wd)
-        tmp <- sub("^~", normalizePath(Sys.getenv("HOME"), winslash = "/"), tmp)
-        fastasTbl$Dir[i] <- dfltDr <- dirname(tmp)
-        fastasTbl$Path[i] <- tmp
-        fastasTbl$Name[i] <- basename(tmp)
-        fastasTbl$Exists[i] <- fastasTbl$ExistsHere[i] <- TRUE
-        fastasTbl$Loc[i] <- "Local"
-      }
-    }
-  }
-}
-# Remove duplicate paths (just a safety measure, largely useless)
-fastasTbl <- fastasTbl[match(unique(fastasTbl$Path), fastasTbl$Path),]
-# Sometimes, there may be several paths for a same fasta
-fastasTbl$Name <- basename(fastasTbl$Path) # Important to re-run here just in case
-fastasTbl$Path_list <- as.list(fastasTbl$Path)
-tst <- aggregate(fastasTbl$Path, list(fastasTbl$Name), list)
-tst$L <- lengths(tst$x)
-if (max(tst$L) > 1L) {
-  msg <- paste0("Possible duplicate fasta databases detected:", 
-                paste(paste0("\n\n", unlist(tst$x[tst$L > 1L])), collapse = ""),
-                "\n\n\nAre they really duplicates?\n")
-  simplFasta <- c(TRUE, FALSE)[match(svDialogs::dlg_message(msg, "yesno",
-                                                            rstudio = TRUE)$res, c("yes", "no"))]
-  if (simplFasta) {
-    tmp <- data.frame(Name = tst$Group.1,
-                      Path_list = tst$x)
-    tmp$Path <- fastasTbl$Path[match(tmp$Name, fastasTbl$Name)]
-    tmp$Dir <- pathAbbr(tmp$Path)
-    kol <- c("Loc", "Exists", "ExistsHere", "Contaminant")
-    tmp <- Isapply(tmp$Path, \(x) {
-      w <- which(fastasTbl$Path == x)
-      if (length(w) > 1L) {
-        w <- which((fastasTbl$Path == x) & fastasTbl$ExistsHere)
-      }
-      if (length(w) > 1L) { w <- w[1L] }
-      return(fastasTbl[w, kol])
-    })
-    tmp[, kol] <- tmp
-    for (k in c("Exists", "ExistsHere", "Contaminant")) {
-      tmp[[k]] <- as.logical(tmp[[k]])
-    }
-    fastasTbl <- tmp
-  }
-}
-fasta_types %<o% c("UniProtKB", "ENSEMBL", "REFSEQPROTEIN", "NCBI", "TAIR")
-opt <- vapply(fasta_types, \(x) { paste(c(x, rep(" ", 400L-nchar(x))), collapse = "") }, "")
-cont_types <- setNames(c("No", "Yes"), c("", "+"))
-opt2 <- vapply(cont_types, \(x) { paste(c(x, rep(" ", 400L-nchar(x))), collapse = "") }, "")
-fastasTbl$Data <- fastasTbl$Headers <- NA
-fastasTbl$Species <- fastasTbl$Type <- rep("unknown", nrow(fastasTbl))
-fastasTbl$"Regexes test" <- ""
-tstL <- (nrow(fastasTbl) > 1L)+1L
-whFnd <- which(fastasTbl$Exists)
-stopifnot(length(whFnd) > 0L)
-fastasTbl$Data[whFnd] <- lapply(whFnd, \(x) {
-  rs <- readr::read_lines(fastasTbl$Path[x])
-  if(length(rs) == 0L) { stop(paste0("Fasta database \"", fastasTbl$Path[x], "\" appears to be empty!")) }
-  return(rs)
-})
-fastasTbl$Headers[whFnd] <- lapply(fastasTbl$Data[whFnd], \(x) { grep("^>", x, value = TRUE) })
-fastaOpt <- c("UniProtKB", "NCBI", "TAIR", "unknown")
-fastasTbl$Type[whFnd] <- vapply(fastasTbl$Headers[whFnd], \(x) { #x <- fastasTbl$Headers[whFnd[1L]]
-  x <- unlist(x)[1L]
-  # Note: the , in {2,} below is a concession to a colleague who always, always, uses more than two characters here.
-  res <- if (grepl("^>(rev_)?[a-z]{2,}\\|[^|]+\\|[^ ]+ ?", x)) { "UniProtKB" } else {
-    if (grepl("^>(rev_)?AT1", x)) { "TAIR" } else { c("unknown", "NCBI")[grepl("^>(rev_)?[WYN]P_", x) + 1L] }
-  }
-  return(res)
-}, "")
-fastasTbl$Species[whFnd] <- vapply(fastasTbl$Headers[whFnd], \(hdrs) { #hdrs <- fastasTbl$Headers[whFnd[1L]]
-  hdrs <- unlist(hdrs)
-  orgpat <- c(" +OS=", "\\[[^[]+\\]")
-  tst <- vapply(orgpat, \(x) { length(grep(x, hdrs)) }, 1L)
-  tst <- which(tst == max(tst))[1L]
-  if (tst == 1L) { pat <- "^.* +OS=| +[A-Z]{2}=.+$" }
-  if (tst == 2L) { pat <- "^[^[]+\\[|\\].*$" }
-  g <- grep(pat, hdrs)
-  hdrs <- gsub(pat, "", hdrs[g])
-  hdrs <- hdrs[nchar(hdrs) > 0L]
-  hdrs <- grep("^[A-Z][a-z]+( [a-zA-Z]+( .*)?)", hdrs, value = TRUE)
-  if (length(hdrs)) {
-    hdrs <- data.table::data.table(Species = hdrs, Species2 = hdrs)
-    hdrs <- hdrs[, .(Count = length(c(Species))),
-                 by = .(Species = Species2)]
-    hdrs <- as.data.frame(hdrs)
-    hdrs <- hdrs[order(hdrs$Count, decreasing = TRUE),]
-    hdrs <- if (hdrs$Count[1L] > sum(hdrs$Count)*0.95) { hdrs$Species[1L] } else { "mixed" }
-  } else { hdrs <- "unknown" }
-  return(hdrs)
-}, "")
-optSrc <- unique(c(fasta_types, "unknown"))
-optSpc <- unique(c(fastasTbl$Species, "unknown"))
-if (!"Contaminants regex" %in% colnames(fastasTbl)) { fastasTbl$"Contaminants regex" <- "^CON__?" }
-if (!"Reverse regex" %in% colnames(fastasTbl)) { fastasTbl$"Reverse regex" <- "^rev_" }
-# Below: commented code for automated calculation of number of reverse and contaminant hits for a given database
-# Impractically slow for inclusion in the app to test regexes
-# May be useful for later though...
-# fastasTbl$"Regexes test"[whFnd] <- apply(fastasTbl[whFnd, c("Headers", "Type", "Contaminants regex", "Reverse regex")], 1, \(x) {
-#   #x <- fastasTbl[whFnd[1L], c("Headers", "Type", "Contaminants regex", "Reverse regex")]
-#   mode <- toupper(x[[2L]])
-#   regex1 <- x[[3L]]
-#   regex2 <- x[[4L]]
-#   x <- unlist(x[[1L]])
-#   if (!mode %in% toupper(optSrc)) {
-#     warning(paste0("The value provided for \"mode\" (\"", mode, "\") could not be recognized, defaulting to \"custom\"!"))
-#     mode <- "CUSTOM"
-#   }
-#   PAT2 <- "^>([^ ]*)"
-#   if (mode %in% c("UNIPROT", "UNIPROTKB", "SWISSPROT", "TREMBL")) { PAT1 <- "^>[a-z]{2}\\|([^|]*)" }
-#   # Ensembl-/RefSeq-RNA/NCBI specific behaviour
-#   if (mode %in% c("ENSEMBL", "REFSEQRNA", "REFSEQPROTEIN", "NCBI")) { PAT1 <- PAT2 }
-#   # RefSeq-Protein specific behaviour
-#   if (mode == "REFSEQPROTEIN") { PAT1 <- "^>gi\\|[0-9]+\\|[a-z]+\\|([^ ]+(?![ |])[^ |])" }
-#   # RefSeq-CDS specific behaviour
-#   if (mode == "REFSEQCDS") { PAT1 <- "^>.*\\[protein=([^]]+)\\]" }
-#   x1 <- lapply(x, \(y) {
-#     z <- regexpr(PAT1, y, perl = TRUE)
-#     return(substr(y,  attributes(z)$capture.start, attributes(z)$capture.start + attributes(z)$capture.length - 1L))
-#   })
-#   x2 <- lapply(x, \(y) {
-#     z <- regexpr(PAT2, y, perl = TRUE)
-#     return(substr(y,  attributes(z)$capture.start, attributes(z)$capture.start + attributes(z)$capture.length - 1L))
-#   })
-#   g1 <- grep(regex1, x1)
-#   g2 <- grep(regex2, x2)
-#   x <- paste0("IDs: ", length(x1), "\nCont: ", length(g1), " (", signif(round(100*length(g1)/length(x1)), 3L), "%)\nRev: ",
-#               length(g2), " (",  signif(round(100*length(g2)/length(x1)), 3L), "%)\n")
-#   cat(x)
-#   return(x)
-# })
-flType <- \(i, data, opt, root) {
+# - Make file type selector
+fastaOpt <- c("UniProtKB", "ENSEMBL", "REFSEQPROTEIN", "NCBI", "TAIR", "unknown")
+annotOpt <- setNames(c("txt", "gtf", "gff"),
+                     c("UniProtKB .txt", "NCBI .gtf", "NCBI .gff"))
+flTypeSlct <- \(i, data, opt, root) {
   stopifnot(nrow(data) > 0L)
   if (missing(i)) { i <- seq_len(nrow(data)) }
   vapply(i, \(j) { #j <- 2L
@@ -318,19 +55,384 @@ flType <- \(i, data, opt, root) {
                   "\" style=\"width:120px;\">", opt2, "</select>"))
   }, "")
 }
-fastaType <- \(i, data = fastasTbl, opt = fastaOpt, root = "fastaType") {
-  flType(i = i, data = data, opt = opt, root = root)
+fastaTypeSlct <- \(i, data = fastasTbl, opt = fastaOpt, root = "fastaType") {
+  flTypeSlct(i = i, data = data, opt = opt, root = root)
 }
-annotType <- \(i, data = annotTbl, opt = names(annotOpt), root = "annotType") {
-  flType(i = i, data = data, opt = opt, root = root)
+annotTypeSlct <- \(i, data = annotTbl, opt = names(annotOpt), root = "annotType") {
+  flTypeSlct(i = i, data = data, opt = opt, root = root)
 }
+# - Make dummy tables for display in app:
+#   - fastas
+fastaTbl4Display <- \(dat) { #dat <- fastasTbl
+  if (is.null(dat)) { return(NULL) }
+  n <- nrow(dat)
+  if (!n) { return(NULL) }
+  ids <- as.character(seq_len(n))
+  if (!"Exists" %in% colnames(dat)) { dat$Exists <- file.exists(dat$Path) }
+  dat$Select <- vapply(paste0("selectFastaFl___", ids), \(id) { as.character(shiny::actionButton(id, "Select fasta")) }, "")
+  dat$`File found?` <- ifelse(dat$Exists, "black", "red")
+  dat$Species <- shinyTextInput(dat$Species, "Species", "150px")
+  dat$Type <- fastaTypeSlct(data = dat)
+  dat$Contaminant[is.na(dat$Contaminant)] <- FALSE # Doesn't hurt
+  dat$"Contaminants- only?" <- shinyCheckInput(dat$Contaminant, "ContOnly")
+  dat$Remove <- vapply(paste0("removeFastaFl___", ids), \(id) { as.character(shiny::actionButton(id, "Remove fasta")) }, "")
+  dat$File <- pathAbbr(dat$Path)
+  dat <- dat[, c("File", "Select", "File found?", "Species", "Type", "Contaminants- only?", "Contaminants regex",
+                 "Reverse regex", "Remove", "Path")]
+  colnames(dat)[match("Remove", colnames(dat))] <- ""
+  return(dat)
+}
+#   - annotations
+annotTbl4Display <- \(dat) { #dat <- annotTbl
+  if (is.null(dat)) { return(NULL) }
+  n <- nrow(dat)
+  if (!n) { return(NULL) }
+  ids <- as.character(seq_len(n))
+  dat$File <- pathAbbr(dat$Path)
+  dat$Select <- vapply(paste0("selectAnnotFl___", ids), \(id) { as.character(shiny::actionButton(id, "Select file")) }, "")
+  dat$Type <- annotTypeSlct(data = dat)
+  dat$Remove <- vapply(paste0("removeAnnotFl___", ids), \(id) { as.character(shiny::actionButton(id, "Remove file")) }, "")
+  dat <- dat[, c("Select", "File", "Type", "Remove", "Path")]
+  colnames(dat)[match("Remove", colnames(dat))] <- ""
+  return(dat)
+}
+# - Detect file type
+updtAnnotType <- \(file) {
+  if (is.null(file) || (!length(file))) { return(NA_character_) }
+  vapply(file, \(fl) {
+    if (is.null(fl) || is.na(fl) || (!nchar(fl))) { return(NA_character_) }
+    fl <- sub(".*/", "", fl)
+    if ((!nchar(fl)) || (!grepl("\\.", fl))) { return(NA_character_) }
+    xt <- tolower(sub(".*\\.", "", fl))
+    if (!xt %in% annotOpt) {
+      warning("Unrecognized file extension!")
+      return(NA_character_)
+    }
+    return(names(annotOpt)[match(xt, annotOpt)])
+  }, "")
+}
+# - Detect species
+guessOrg <- \(hdrs) {
+  if (!length(hdrs)) { return("unknown") }
+  orgpat <- c(" +OS=",
+              "\\[[^[]+\\]")
+  tst <- vapply(orgpat, \(x) { length(grep(x, hdrs)) }, 1L)
+  pat <- c("^.* +OS=| +[A-Z]{2}=.+$",
+           "^[^[]+\\[|\\].*$")[which(tst == max(tst))[1L]]
+  g <- grep(pat, hdrs)
+  hdrs <- gsub(pat, "", hdrs[g])
+  hdrs <- hdrs[nchar(hdrs) > 0L]
+  hdrs <- grep("^[A-Z][a-z]+( [a-zA-Z]+( .*)?)", hdrs, value = TRUE)
+  if (!length(hdrs)) { return("unknown") }
+  hdrs <- data.table::data.table(Species = hdrs, Species2 = hdrs)
+  hdrs <- hdrs[, .(Count = length(c(Species))),
+               by = .(Species = Species2)]
+  hdrs <- as.data.frame(hdrs)
+  hdrs <- hdrs[order(hdrs$Count, decreasing = TRUE),]
+  hdrs <- if (hdrs$Count[1L] > sum(hdrs$Count)*0.95) { hdrs$Species[1L] } else { "mixed" }
+  return(hdrs)
+}
+# - Test regexes
+regexTst <- \(i,
+              data,
+              opt = fastaOpt) {
+  if (missing(data) || is.null(data) || (!nrow(data))) { return("") }
+  if (missing(i)) { i <- seq_len(nrow(data)) }
+  optSrc <- toupper(base::union(opt, "unknown"))
+  Pth <- pathAbbr(data$Path)
+  vapply(i, \(j) { #j <- 1L #j <- 3L
+    x <- data$Headers[[j]]
+    if (!length(x)) { return("") }
+    mode <- toupper(data$Type[j])
+    regex1 <- data$"Contaminants regex"[j]
+    regex2 <- data$"Reverse regex"[j]
+    if (!mode %in% optSrc) {
+      warning(paste0("The value provided for \"mode\" (\"", mode, "\") could not be recognized, defaulting to \"custom\"!"))
+      mode <- "CUSTOM"
+    }
+    if (mode == "UNKNOWN") { mode <- "CUSTOM" }
+    PAT <- "^>([^ ]+)"
+    if (mode %in% c("UNIPROT", "UNIPROTKB", "SWISSPROT", "TREMBL")) { PAT <- "^>[a-z]{2}\\|([^|]+)" }
+    # Ensembl-/RefSeq-RNA/NCBI specific behaviour
+    # RefSeq-Protein specific behaviour
+    if (mode == "REFSEQPROTEIN") { PAT <- "^>gi\\|[0-9]+\\|[a-z]+\\|([^ ]+(?![ |])[^ |])" }
+    # RefSeq-CDS specific behaviour
+    if (mode == "REFSEQCDS") { PAT <- "^>.*\\[protein=([^]]+)\\]" }
+    xIDs <- vapply(x, \(y) {
+      z <- regexpr(PAT, y, perl = TRUE)
+      return(substr(y,  attributes(z)$capture.start, attributes(z)$capture.start + attributes(z)$capture.length - 1L))
+    }, "")
+    g1 <- grep(regex1, xIDs)
+    g2 <- grep(regex2, xIDs)
+    x <- paste0(Pth[j], "\n - IDs: ", length(x1),
+                "\n - Cont: ", length(g1), " (", round(100*length(g1)/length(x1), 3L), "%)",
+                "\n - Rev: ", length(g2), " (", round(100*length(g2)/length(x1), 3L), "%)\n\n")
+    cat(x)
+    return(x)
+  }, "")
+}
+# - Functions to...
+#   - ... read fastas
+fDat <- \(rng,
+          dat) {
+  lapply(rng, \(i) { #i <- 1L
+    if (!dat$Exists[i]) { return() }
+    pth <- dat$Path[i]
+    rs <- readr::read_lines(pth)
+    if (length(rs) == 0L) { warning(paste0("Fasta database \"", pth, "\" appears to be empty!")) }
+    return(rs)
+  })
+}
+#   - ... get fasta headers
+fHeid <- \(rng,
+           dat) {
+  lapply(rng, \(i) { #i <- 1L
+    if (!dat$Exists[i]) { return() }
+    grep("^>", dat$Data[[i]], value = TRUE)
+  })
+}
+#   - ... guess fasta species
+fSpc <- \(rng,
+          dat) {
+  vapply(rng, \(i) { #i <- 1L
+    if (!dat$Exists[i]) { return("unknown") }
+    guessOrg(dat$Headers[[i]])
+  }, "")
+}
+#   - ... guess fasta type
+fTyp <- \(rng,
+          dat) {
+  vapply(rng, \(i) { #i <- 1L
+    if (!dat$Exists[i]) { return("UniProtKB") }
+    x <- dat$Headers[[i]][1L]
+    # Note: the , in {2,} below is a concession to a colleague who always, always, uses more than two characters here.
+    if (grepl("^>(rev_)?[a-z]{2,}\\|[^|]+\\|[^ ]+ ?", x)) { "UniProtKB" } else {
+      if (grepl("^>(rev_)?AT1", x)) { "TAIR" } else { c("unknown", "NCBI")[grepl("^>(rev_)?[WYN]P_", x) + 1L] }
+    }
+  }, "")
+}
+#
+# Fastas table
+# ============
+if (exists("fastas") && length(fastas)) {
+  fastas <- unique(normalizePath(fastas, "/", FALSE)) # Only full paths!
+  #fastas <- fastas$Path
+  tmp <- data.frame(Path = fastas,
+                    Name = basename(fastas),
+                    Dir = dirname(fastas),
+                    Contaminant = FALSE,
+                    Species = "unknown",
+                    Exists = file.exists(fastas),
+                    "Contaminants regex" = "^CON__?",
+                    "Reverse regex" = "^rev_",
+                    check.names = FALSE,
+                    row.names = NULL)
+  rng1 <- 1L:nrow(tmp)
+  tmp$Data <- fDat(rng1, tmp)
+  tmp$Headers <- fHeid(rng1, tmp)
+  tmp$Species <- fSpc(rng1, tmp)
+  tmp$Type <- fTyp(rng1, tmp)
+  if (exists("fastasTbl")) {
+    if ((!"Path" %in% colnames(fastasTbl)) && ("Full" %in% colnames(fastasTbl))) { # For data run with old versions
+      fastasTbl$Path <- fastasTbl$Full
+    }
+    kol1 <- colnames(tmp)
+    kol2 <- base::setdiff(kol1, c("Name", "Exists", "Data", "Headers"))
+    if (all(kol2 %in% colnames(fastasTbl))) {
+      fastasTbl$Name <- basename(fastasTbl$Path)
+      rng2 <- 1L:nrow(fastasTbl)
+      # Update
+      fastasTbl$Exists <- file.exists(fastasTbl$Path)
+      fastasTbl$Data <- fDat(rng2, fastasTbl)
+      fastasTbl$Headers <- fHeid(rng2, fastasTbl)
+      # ... but do not update Species or Type, unless they are NA:
+      w <- which(is.na(fastasTbl$Species))
+      fastasTbl$Species[w] <- fSpc(w, fastasTbl)
+      w <- which(is.na(fastasTbl$Type))
+      fastasTbl$Type[w] <- fTyp(w, fastasTbl)
+      #
+      fastasTbl <- rbind(fastasTbl[, kol1],
+                         tmp[!tmp$Path %in% fastasTbl$Path,])
+    } else {
+      fastasTbl <- tmp
+    }
+  } else { fastasTbl <- tmp }
+  if (exists("isContaminant")) {
+    fastasTbl$Contaminant <- as.logical(isContaminant[fastasTbl$Path])
+  }
+  fastasTbl$Contaminant[is.na(fastasTbl$Contaminant)] <- FALSE
+  fastasTbl$Loc <- c("Local", "Cluster")[grepl("^/+nfs/", fastasTbl$Dir)+1L]
+  fastasTbl$ExistsHere <- file.exists(paste0(wd, "/", fastasTbl$Name))
+  w1 <- which((fastasTbl$ExistsHere) & (fastasTbl$Loc == "Cluster")) # Conflict between here and cluster
+  if (length(w1)) {
+    if (!SSH_on) {
+      msg <- "SSH session required\nEnter host name!"
+      sshost <- svDialogs::dlg_input(msg)$res
+      sshsess <- ssh::ssh_connect(sshost)
+      kount <- 1L
+      while ((kount < 5L) && (!inherits(sshsess, "ssh_session"))) {
+        sshsess <- ssh::ssh_connect(sshost)
+        kount <- kount + 1L
+      }
+      #print(sshsess)
+      SSH_on <- inherits(sshsess, "ssh_session")
+    }
+    if (SSH_on) {
+      tst1 <- tools::md5sum(fastasTbl$Name[w1])
+      tst2 <- vapply(fastasTbl$Path[w1], \(x) { #x <- fastasTbl$Path[w1[1L]]
+        gsub(" .*", "", capture.output(ssh::ssh_exec_wait(sshsess, paste0("md5sum \"", x, "\"")))[1L])
+      }, "")
+      w1y <- w1[tst1 == tst2]
+      w1n <- w1[tst1 != tst2]
+      fastasTbl$Exists[w1n] <- FALSE
+      fastasTbl$ExistsHere[w1y] <- fastasTbl$Exists[w1y] <- TRUE
+      fastasTbl$Path[w1y] <- paste0(wd, "/", fastasTbl$Name[w1y])
+      fastasTbl$Dir[w1y] <- wd
+      fastasTbl$Loc[w1y] <- "Local"
+    }
+  }
+  w2 <- which((!fastasTbl$Exists) & (fastasTbl$Loc == "Local")) # Local but not found...
+  if (length(w2)) {
+    w2o <- w2[file.exists(paste0(wd, "/", fastasTbl$Name[w2]))] # ... and are currently in the data processing folder...
+    if (length(w2o)) {
+      tst <- (length(w2o) == 1L)+1L
+      msg <- paste0(c("Several", "One")[tst], " Fasta file", c("s", "")[tst], " used to search the data w", c("ere", "as")[tst],
+                    " not found at the original location, but ", c("are", "is")[tst], " present in the temporary data processing folder:\n",
+                    paste(paste0(" - \"", fastasTbl$Path[w2o], "\""), collapse = "\n"))
+      cat(msg)
+      fastasTbl$Dir[w2o] <- wd
+      fastasTbl$Path[w2o] <- paste0(wd, "/", fastasTbl$Name[w2o])
+      fastasTbl$Exists[w2o] <- fastasTbl$ExistsHere[w2o] <- TRUE
+      w2 <- which((!fastasTbl$Exists) & (fastasTbl$Loc == "Local"))
+    }
+  }
+  if (length(w2)) {
+    fls <- unlist(lapply(inDirs, list.files, full.names = TRUE))
+    flNms <- basename(fls)
+    w2i <- w2[fastasTbl$Name[w2] %in% flNms] # ... or the input folder...
+    if (length(w2i)) {
+      tst <- (length(w2i) == 1L)+1L
+      msg <- paste0(c("Several", "One")[tst], " Fasta file", c("s", "")[tst], " used to search the data w", c("ere", "as")[tst],
+                    " not found at the original location, but ", c("are", "is")[tst], " present in the input folder:\n",
+                    paste(paste0(" - \"", fastasTbl$Path[w2i], "\""), collapse = "\n"))
+      warning(msg)
+      fastasTbl$Path[w2i] <- vapply(fastasTbl$Name[w2], \(x) { fls[match(x, flNms)] }, "")
+      fastasTbl$Dir[w2i] <- dirnames(fastasTbl$Path[w2i])
+      fastasTbl$Exists[w2i] <- fastasTbl$ExistsHere[w2i] <- TRUE
+      w2 <- which((!fastasTbl$Exists) & (fastasTbl$Loc == "Local"))
+    }
+  }
+  if (length(w2)) {
+    # ... the ones which were not found should be located one by one by the user!!!
+    dfltDr <- wd
+    for (i in w2) { #i <- 1L
+      tmp <- rstudioapi::selectFile(paste0("Select missing fasta ", fastasTbl$Name[i]), path = wd)
+      tmp <- normalizePath(tmp, "/")
+      fastasTbl$Dir[i] <- dfltDr <- dirname(tmp)
+      fastasTbl$Path[i] <- tmp
+      fastasTbl$Name[i] <- basename(tmp)
+      fastasTbl$Exists[i] <- fastasTbl$ExistsHere[i] <- TRUE
+      fastasTbl$Loc[i] <- "Local"
+    }
+  }
+  w3 <- which((!fastasTbl$ExistsHere) & fastasTbl$Exists) # These exist in the current directory but not at the original location stipulated in their path
+  if (length(w3)) {
+    fs::file_copy(fastasTbl$Path[w3], wd)
+    fastasTbl$ExistsHere[w3] <- TRUE
+    nwFast3 <- paste0(wd, "/", fastasTbl$Name[w3])
+    w3m <- which(fastas_map$Actual %in% fastasTbl$Path[w3])
+    m3 <- match(fastas_map$Actual[w3m], fastasTbl$Path[w3])
+    fastas_map$Actual[w3m] <- nwFast3[m3]
+    fastasTbl$Path[w3] <- nwFast3
+    fastasTbl$Dir[w3] <- wd
+  }
+  w4 <- which((!fastasTbl$ExistsHere) & (fastasTbl$Loc == "Cluster")) # These do not exist here but are on the cluster
+  if (length(w4)) {
+    if (!SSH_on) {
+      msg <- "SSH session required\nEnter host name!"
+      sshost <- svDialogs::dlg_input(msg)$res
+      sshsess <- ssh::ssh_connect(sshost)
+      kount <- 1L
+      while ((kount < 5L) && (!inherits(sshsess, "ssh_session"))) {
+        sshsess <- ssh::ssh_connect(sshost)
+        kount <- kount + 1L
+      }
+      #print(sshsess)
+      SSH_on <- inherits(sshsess, "ssh_session")
+    }
+    if (SSH_on) {
+      tst <- try(ssh::scp_download(sshsess, fastasTbl$Path[w4], wd), silent = TRUE)
+      w4y <- w4[file.exists(paste0(wd, "/", fastasTbl$Name[w4]))]
+      w4n <- w4[!file.exists(paste0(wd, "/", fastasTbl$Name[w4]))]
+      if (length(w4y)) {
+        fastasTbl$ExistsHere[w4y] <- fastasTbl$Exists[w4y] <- TRUE
+        fastasTbl$Path[w4y] <- paste0(wd, "/", fastasTbl$Name[w4y])
+        fastasTbl$Dir[w4y] <- wd
+        fastasTbl$Loc[w4y] <- "Local"
+      }
+      if (length(w4n)) {
+        dfltDr <- wd
+        for (i in w4n) { #i <- 1L
+          tmp <- rstudioapi::selectFile(paste0("Select missing fasta ", fastasTbl$Name[i]), path = wd)
+          tmp <- normalizePath(tmp, "/")
+          fastasTbl$Dir[i] <- dfltDr <- dirname(tmp)
+          fastasTbl$Path[i] <- tmp
+          fastasTbl$Name[i] <- basename(tmp)
+          fastasTbl$Exists[i] <- fastasTbl$ExistsHere[i] <- TRUE
+          fastasTbl$Loc[i] <- "Local"
+        }
+      }
+    }
+  }
+  # Remove duplicate paths (just a safety measure, largely useless)
+  fastasTbl <- fastasTbl[match(unique(fastasTbl$Path), fastasTbl$Path),]
+  # Sometimes, there may be several paths for a same fasta
+  fastasTbl$Name <- basename(fastasTbl$Path) # Important to re-run here just in case
+  fastasTbl$Path_list <- as.list(fastasTbl$Path)
+  tst <- aggregate(fastasTbl$Path, list(fastasTbl$Name), list)
+  tst$L <- lengths(tst$x)
+  if (max(tst$L) > 1L) {
+    msg <- paste0("Possible duplicate fasta databases detected:", 
+                  paste(paste0("\n\n", unlist(tst$x[tst$L > 1L])), collapse = ""),
+                  "\n\n\nAre they really duplicates?\n")
+    simplFasta <- c(TRUE, FALSE)[match(svDialogs::dlg_message(msg, "yesno",
+                                                              rstudio = TRUE)$res, c("yes", "no"))]
+    if (simplFasta) {
+      tst$L <- NULL
+      colnames(tst) <- c("Name", "Path_list")
+      tst$Path <- fastasTbl$Path[match(tst$Name, fastasTbl$Name)]
+      tst$Dir <- dirname(tst$Path)
+      kol <- c("Loc", "Exists", "ExistsHere", "Contaminant")
+      tmp <- Isapply(tst$Path, \(x) {
+        w <- which(fastasTbl$Path == x)
+        if (length(w) > 1L) {
+          w <- which((fastasTbl$Path == x) & fastasTbl$ExistsHere)
+        }
+        if (length(w) > 1L) { w <- w[1L] }
+        return(fastasTbl[w, kol])
+      })
+      tst[, kol] <- tmp
+      for (k in c("Exists", "ExistsHere", "Contaminant")) {
+        tst[[k]] <- as.logical(tst[[k]])
+      }
+      fastasTbl <- tst
+    }
+  }
+  # Below: commented code for automated calculation of number of reverse and contaminant hits for a given database
+  # Impractically slow for inclusion in the app to test regexes
+  # May be useful for later though...
+  #fastasTbl$"Regexes test" <- regexTst(data = fastasTbl)
+} else {
+  fastasTbl <- NULL
+}
+fastasTbl$Loc <- NULL
+fastasTbl$ExistsHere <- NULL
+#
 # Annotation files
 locFl <- paste0(homePath, "/Default_locations.xlsx")
 dfltLocs <- openxlsx2::read_xlsx(locFl)
 annotDir <- fastasDir <- dfltLocs$Path[match("Fasta files", dfltLocs$Folder)]
 annotDflt <- paste0(fastasDir, "/.+\\.(txt|gtf|gff)$")
-annotOpt <- setNames(c("txt", "gtf", "gff"),
-                     c("UniProtKB .txt", "NCBI .gtf", "NCBI .gff"))
 AnnotFls <- if ((!exists("AnnotFls")) || (!is.character(AnnotFls))) { c() } else {
   if (length(AnnotFls)) { AnnotFls[file.exists(AnnotFls)] }
 }
@@ -340,18 +442,6 @@ if (exists("AnnotFlsTbl") && is.data.frame(AnnotFlsTbl) && nrow(AnnotFlsTbl)) {
 AnnotFls <- AnnotFls[!is.na(AnnotFls)]
 AnnotFls %<o% AnnotFls
 nr0 <- length(AnnotFls)
-updtAnnotType <- \(file) {
-  if (is.null(file)) { return(NA_character_) }
-  vapply(file, \(fl) {
-    if (is.null(fl) || (!nchar(fl))) { return(NA_character_) }
-    xt <- tolower(sub(".*\\.", "", fl))
-    if (!xt %in% annotOpt) {
-      warning("Unrecognized file extension!")
-      return(NA_character_)
-    }
-    return(names(annotOpt)[match(xt, annotOpt)])
-  }, "")
-}
 annotTbl <- if (nr0) {
   data.frame(Select = "",
              Path = AnnotFls,
@@ -366,21 +456,107 @@ annotTbl <- if (nr0) {
              row.names = NULL)
 }
 annotTbl <- annotTbl[!is.na(annotTbl$Type),]
-annotTbl4Display <- \(dat) { #dat <- annotTbl
-  n <- nrow(dat)
-  ids <- as.character(seq_len(n))
-  dat$File <- pathAbbr(dat$Path)
-  dat$Select <- vapply(paste0("selectAnnotFl___", ids), \(id) { as.character(shiny::actionButton(id, "Select file")) }, "")
-  dat$Type <- annotType(data = dat)
-  dat$Remove <- vapply(paste0("removeAnnotFl___", ids), \(id) { as.character(shiny::actionButton(id, "Remove file")) }, "")
-  dat <- dat[, c("Select", "File", "Type", "Remove", "Path")]
-  colnames(dat)[match("Remove", colnames(dat))] <- ""
-  return(dat)
-}
 #
-nr <- nrow(fastasTbl)
-rws <- seq_len(nr)
-rws2 <- as.character(rws)
+# Expressions
+slctFasta <- expression({
+  dat <- syncFastaTbls()
+  fls <- if (is.null(dat)) { NULL } else { dat$Path[base::setdiff(seq_len(nrow(dat)), i)] }
+  fl <- rstudioapi::selectFile(paste0("Select ", c("", "additional ")[(i>1L)+1L], " fasta file"),
+                               path = FASTADIR())
+  if ((!is.null(fl)) && (!is.na(fl))) {
+    dat$Data[[i]] <- readr::read_lines(fl)
+    l <- length(dat$Data[[i]])
+    if (!l) { warning(paste0("Fasta database \"", fl, "\" appears to be empty!")) } else {
+      fl <- normalizePath(fl, "/")
+      if (fl %in% fls) {
+        warning("You already selected this file! Ignoring...")
+      } else {
+        assign("fastaDir", dirname(fl), envir = .GlobalEnv)
+        FASTADIR(fastaDir)
+        dat$Path[i] <- fl
+        dat$Path_list[[i]] <- base::union(dat$Path_list[[i]], fl)
+        dat$Type[i] <- "UniProtKB"
+        dat$Headers[[i]] <- grep("^>", dat$Data[[i]], value = TRUE)
+        dat$Species[i] <- guessOrg(hdrs = dat$Headers[[i]])
+        FASTATBL(dat)
+        assign("fastasTbl", dat, envir = .GlobalEnv)
+      }
+    } 
+  } else if (nuRow) { eval(rmvFasta) }
+  tst <- sum(!file.exists(dat$Path))
+  if (tst) { shinyjs::disable("saveBtn") } else { shinyjs::enable("saveBtn") }
+  output$fastaFls <- updt_FastaFls()
+})
+slctAnnot <- expression({
+  dat <- ANNOTTBL()
+  fls <- if (is.null(dat)) { NULL } else { dat$Path[base::setdiff(seq_len(nrow(dat)), i)] }
+  fl <- rstudioapi::selectFile(paste0("Select ", c("", "additional ")[(i>1L)+1L], " functional annotation file"),
+                               path = ANNOTDIR())
+  tp <- updtAnnotType(fl)
+  if ((!is.null(fl)) && (!is.na(fl)) && (!is.na(tp))) {
+    fl <- normalizePath(fl, "/")
+    if (fl %in% fls) {
+      warning("You already selected this file! Ignoring...")
+    } else {
+      assign("annotDir", dirname(fl), envir = .GlobalEnv)
+      ANNOTDIR(annotDir)
+      dat$Path[i] <- fl
+      dat$Type[i] <- tp
+      ANNOTTBL(dat)
+      assign("annotTbl", dat, envir = .GlobalEnv)
+    }
+  } else if (nuRow) { eval(rmvAnnot) }
+  output$annotFls <- updt_AnnotFls()
+})
+#eval(parse(text = run_App), envir = .GlobalEnv)
+typeFasta <- expression({
+  dat <- syncFastaTbls()
+  dat$Type[i] <- evnt$value
+  FASTATBL(dat)
+  assign("fastasTbl", dat, envir = .GlobalEnv)
+  tst <- sum(!file.exists(dat$Path))
+  if (tst) { shinyjs::disable("saveBtn") } else { shinyjs::enable("saveBtn") }
+  output$fastaFls <- updt_FastaFls()
+})
+typeAnnot <- expression({
+  dat <- ANNOTTBL()
+  dat$Type[i] <- evnt$value
+  ANNOTTBL(dat)
+  assign("annotTbl", dat, envir = .GlobalEnv)
+  output$annotFls <- updt_AnnotFls()
+})
+#eval(parse(text = run_App), envir = .GlobalEnv)
+rmvFasta <- expression({
+  dat <- syncFastaTbls()
+  wFast <- nrow(dat)
+  w <- base::setdiff(seq_len(wFast), i)
+  if (wFast > 1L) {
+    dat <- dat[-i, , drop = FALSE]
+  } else {
+    dat <- fastasTbl
+    dat$Path <- ""
+  }
+  FASTATBL(dat)
+  assign("fastasTbl", dat, envir = .GlobalEnv)
+  tst <- sum(!file.exists(dat$Path))
+  if (tst) { shinyjs::disable("saveBtn") } else { shinyjs::enable("saveBtn") }
+  output$fastaFls <- updt_FastaFls()
+})
+rmvAnnot <- expression({
+  dat <- ANNOTTBL()
+  nAnnot <- nrow(dat)
+  w <- base::setdiff(seq_len(nAnnot), i)
+  if (nAnnot > 1L) {
+    dat <- dat[-i, , drop = FALSE]
+  } else {
+    dat <- annotTbl
+    dat$Path <- ""
+  }
+  ANNOTTBL(dat)
+  assign("annotTbl", dat, envir = .GlobalEnv)
+  output$annotFls <- updt_AnnotFls()
+})
+#
 appNm <- paste0(dtstNm, " - Fasta databases")
 ui <- shiny::fluidPage(
   shinyjs::useShinyjs(),
@@ -429,115 +605,6 @@ table.dataTable {
   shinyWidgets::actionBttn("saveBtn", "Save", icon = shiny::icon("save"), color = "success", style = "pill"),
   shiny::br()
 )
-# Dummy table for display in app
-fastaTbl4Display <- \(dat) { #dat <- fastasTbl
-  n <- nrow(dat)
-  ids <- as.character(seq_len(n))
-  dat$Select <- vapply(paste0("selectFastaFl___", ids), \(id) { as.character(shiny::actionButton(id, "Select fasta")) }, "")
-  dat$`File found?` <- ifelse(dat$Exists, "black", "red")
-  dat$Species <- shinyTextInput(dat$Species, "Species", paste0(10L*max(c(nchar(optSpc), 15L)), "px"))
-  dat$Type <- fastaType(data = dat)
-  dat$Contaminant[is.na(dat$Contaminant)] <- FALSE # Doesn't hurt
-  dat$"Contaminants- only?" <- shinyCheckInput(dat$Contaminant, "ContOnly")
-  dat$Remove <- vapply(paste0("removeFastaFl___", ids), \(id) { as.character(shiny::actionButton(id, "Remove fasta")) }, "")
-  dat$File <- pathAbbr(dat$Path)
-  dat <- dat[, c("File", "Select", "File found?", "Species", "Type", "Contaminants- only?", "Contaminants regex",
-                 "Reverse regex", "Remove", "Path")]
-  colnames(dat)[match("Remove", colnames(dat))] <- ""
-  return(dat)
-}
-if (exists("appRunTest")) { rm(appRunTest) }
-slctFasta <- expression({
-  dat <- syncFastaTbls()
-  nFast <- nrow(dat)
-  fls <- dat$Path[base::setdiff(seq_len(nFast), i)]
-  fl <- rstudioapi::selectFile(paste0("Select ", c("", "additional ")[(i>1L)+1L], " fasta file"),
-                               path = FASTADIR())
-  if (!is.null(fl)) {
-    if (fl %in% fls) {
-      warning("You already selected this file! Ignoring...")
-    } else {
-      assign("fastaDir", dirname(fl), envir = .GlobalEnv)
-      FASTADIR(fastaDir)
-      dat$Path[i] <- fl
-      dat$Type[i] <- "UniProtKB"
-      FASTATBL(dat)
-      assign("fastasTbl", dat, envir = .GlobalEnv)
-    }
-  } else if (nuRow) { eval(rmvFasta) }
-  tst <- sum(!file.exists(dat$Path))
-  if (tst) { shinyjs::disable("saveBtn") } else { shinyjs::enable("saveBtn") }
-  output$fastaFls <- updt_FastaFls()
-})
-slctAnnot <- expression({
-  dat <- ANNOTTBL()
-  fls <- dat$Path[base::setdiff(seq_len(nrow(dat)),
-                                i)]
-  fl <- rstudioapi::selectFile(paste0("Select ", c("", "additional ")[(i>1L)+1L], " functional annotation file"),
-                               path = ANNOTDIR())
-  tp <- updtAnnotType(fl)
-  if ((!is.null(fl)) && (!is.na(tp))) {
-    if (fl %in% fls) {
-      warning("You already selected this file! Ignoring...")
-    } else {
-      assign("annotDir", dirname(fl), envir = .GlobalEnv)
-      ANNOTDIR(annotDir)
-      dat$Path[i] <- fl
-      dat$Type[i] <- tp
-      ANNOTTBL(dat)
-      assign("annotTbl", dat, envir = .GlobalEnv)
-    }
-  } else if (nuRow) { eval(rmvAnnot) }
-  output$annotFls <- updt_AnnotFls()
-})
-#eval(parse(text = run_App), envir = .GlobalEnv)
-typeFasta <- expression({
-  dat <- syncFastaTbls()
-  dat$Type[i] <- evnt$value
-  FASTATBL(dat)
-  assign("fastasTbl", dat, envir = .GlobalEnv)
-  tst <- sum(!file.exists(dat$Path))
-  if (tst) { shinyjs::disable("saveBtn") } else { shinyjs::enable("saveBtn") }
-  output$fastaFls <- updt_FastaFls()
-})
-typeAnnot <- expression({
-  dat <- ANNOTTBL()
-  dat$Type[i] <- evnt$value
-  ANNOTTBL(dat)
-  assign("annotTbl", dat, envir = .GlobalEnv)
-  output$annotFls <- updt_AnnotFls()
-})
-#eval(parse(text = run_App), envir = .GlobalEnv)
-rmvFasta <- expression({
-  dat <- syncFastaTbls()
-  nFast <- nrow(dat)
-  w <- base::setdiff(seq_len(nFast), i)
-  if (nFast > 1L) {
-    dat <- dat[-i, , drop = FALSE]
-  } else {
-    dat <- fastasTbl
-    dat$Path <- ""
-  }
-  FASTATBL(dat)
-  assign("fastasTbl", dat, envir = .GlobalEnv)
-  tst <- sum(!file.exists(dat$Path))
-  if (tst) { shinyjs::disable("saveBtn") } else { shinyjs::enable("saveBtn") }
-  output$fastaFls <- updt_FastaFls()
-})
-rmvAnnot <- expression({
-  dat <- ANNOTTBL()
-  nAnnot <- nrow(dat)
-  w <- base::setdiff(seq_len(nAnnot), i)
-  if (nAnnot > 1L) {
-    dat <- dat[-i, , drop = FALSE]
-  } else {
-    dat <- annotTbl
-    dat$Path <- ""
-  }
-  ANNOTTBL(dat)
-  assign("annotTbl", dat, envir = .GlobalEnv)
-  output$annotFls <- updt_AnnotFls()
-})
 server <- \(input, output, session) {
   FASTATBL <- shiny::reactiveVal(fastasTbl)
   FASTADIR <- shiny::reactiveVal(fastasDir)
@@ -547,29 +614,45 @@ server <- \(input, output, session) {
   # Helper functions
   syncFastaTbls <- \() {
     dat <- FASTATBL()
-    for (i in seq_len(nrow(dat))) {
-      v <- input[[paste0("Species___", i)]]
-      if (!is.null(v)) { dat$Species[i] <- v }
-      v <- input[[paste0("Type___", i)]]
-      if (!is.null(v)) { dat$Type[i] <- v }
-      v <- input[[paste0("ContOnly___", i)]]
-      if (!is.null(v)) { dat$Contaminant[i] <- v }
+    if (is.null(dat)) { return(NULL) }
+    n <- nrow(dat)
+    if (n) {
+      for (i in seq_len(n)) {
+        v <- input[[paste0("Species___", i)]]
+        if (!is.null(v)) {
+          print(v)
+          dat$Species[i] <- v
+        }
+        v <- input[[paste0("Type___", i)]]
+        if (!is.null(v)) {
+          print(v)
+          dat$Type[i] <- v
+        }
+        v <- input[[paste0("ContOnly___", i)]]
+        if (!is.null(v)) {
+          print(v)
+          dat$Contaminant[i] <- v
+        }
+      }
+      if (!"Exists" %in% colnames(dat)) { dat$Exists <- file.exists(dat$Path) }
+      FASTATBL(dat)
     }
-    FASTATBL(dat)
-    dat
+    return(dat)
   }
   # Outputs
   updt_FastaFls <- \(reactive = TRUE) {
-    dat2 <- fastaTbl4Display(if (reactive) { FASTATBL() } else { fastasTbl })
+    dat2 <- fastaTbl4Display(if (reactive) { FASTATBL() } else { if (exists("fastasTbl")) { fastasTbl } else { NULL } })
+    if (is.null(dat2)) { return(NULL) }
     nmWdth <- paste0(as.character(min(c(40L, max(nchar(dat2$File))))*8L), "px")
     mFile <- match("File", colnames(dat2))
     mHide <- match(c("File found?", "Path"), colnames(dat2))
-    rst <- setdiff(seq_len(ncol(dat2)), c(mFile, mHide))
+    cols <- seq_len(ncol(dat2))
+    rst <- setdiff(cols, c(mFile, mHide))
     wTest <- list(list(width = nmWdth, targets = mFile-1L),
                   list(width = "60px", targets = rst-1L),
                   list(visible = FALSE, targets = mHide-1L))
     edith <- list(target = "cell",
-                  disable = list(columns = base::setdiff(seq_len(ncol(dat2))-1L,
+                  disable = list(columns = base::setdiff(cols-1L,
                                                          grep(" regex$", colnames(dat2))-1L)))
     dat2 <- DT::datatable(dat2,
                           escape = FALSE,
@@ -597,7 +680,8 @@ server <- \(input, output, session) {
   output$fastaFls <- updt_FastaFls(FALSE)
   # Reactive functions
   updt_AnnotFls <- \(reactive = TRUE) {
-    dat2 <- annotTbl4Display(if (reactive) { ANNOTTBL() } else { annotTbl })
+    dat2 <- annotTbl4Display(if (reactive) { ANNOTTBL() } else { if (exists("annotTbl")) { annotTbl } else { NULL } })
+    if (is.null(dat2)) { return(NULL) }
     dat2 <- DT::datatable(dat2,
                           escape = FALSE,
                           class = "compact",
@@ -661,43 +745,72 @@ server <- \(input, output, session) {
       # Annotations: software selection
       if (root == "annotType") { eval(typeAnnot) }
     }
+    if (evnt$type == "checkbox") {
+      if (root == "ContOnly") {
+        dat <- syncFastaTbls()
+        dat$Contaminant[i] <- isTRUE(evnt$value)
+        FASTATBL(dat)
+        assign("fastasTbl", dat, envir = .GlobalEnv)
+        output$fastaFls <- updt_FastaFls()
+      }
+    }
   })
   shiny::observeEvent(input$addFasta, {
     dat <- syncFastaTbls()
-    fls <- dat$Path
-    nri <- length(fls)
+    tblTst <- !is.null(dat)
+    if (tblTst) {
+      nri <- nrow(dat)
+      pth <- dat$Path[nri]
+      dr <- pth
+      tp <- dat$Type[nri]
+      sp <- dat$Species[nri]
+      cntRgx <- dat$"Contaminants regex"[nri]
+      revRgx <- dat$"Reverse regex"[nri]
+    } else {
+      nri <- 0L
+      pth <- dr <- FASTADIR()
+      tp <- "UniProtKB"
+      sp <- "unknown"
+      cntRgx <- "^CON__?"
+      revRgx <- "^rev_"
+    }
     i <- nri+1L
-    datDflt <- data.frame(Path = dirname(dat$Path[nri]),
+    fkLst <- lapply(pth, \(x) { })
+    cat("Hi!\n")
+    datDflt <- data.frame(Path = pth,
                           Name = "",
-                          Dir = dirname(dat$Path[nri]),
+                          Dir = dr,
                           Contaminant = FALSE,
-                          Loc = "Local",
                           Exists = TRUE,
-                          ExistsHere = TRUE,
-                          Path_list = NA,
-                          Headers = NA,
-                          Data = NA,
-                          Type = dat$Type[nri],
-                          Species = dat$Species[nri],
-                          "Regexes test" = "",
-                          "Contaminants regex" = dat$"Contaminants regex"[nri],
-                          "Reverse regex" = dat$"Reverse regex"[nri],
+                          Type = tp,
+                          Species = sp,
+                          #"Regexes test" = "",
+                          "Contaminants regex" = cntRgx,
+                          "Reverse regex" = revRgx,
                           check.names = FALSE,
                           row.names = NULL)
-    dat <- rbind(dat, datDflt)
+    datDflt$Path_list <- datDflt$Headers  <- datDflt$Data <- fkLst
+    dat <- if (tblTst) { rbind(dat, datDflt) } else { datDflt }
     FASTATBL(dat)
     nuRow <- TRUE
     eval(slctFasta)
   })
   shiny::observeEvent(input$addAnnot, {
     dat <- ANNOTTBL()
-    fls <- dat$Path
-    nri <- length(fls)
+    tblTst <- !is.null(dat)
+    if (tblTst) {
+      nri <- nrow(dat)
+      pth <- dirname(dat$Path[nri])
+      tp <- dat$Type[nri]
+    } else {
+      nri <- 0L
+      pth <- ANNOTDIR()
+      tp <- "UniProtKB .txt"
+    }
     i <- nri+1L
-    iChr <- as.character(i)
     datDflt <- data.frame(Select = "",
-                          Path = dirname(dat$Path[nri]),
-                          Type = dat$Type[nri],
+                          Path = pth,
+                          Type = tp,
                           Remove = "",
                           row.names = NULL)
     dat <- rbind(dat, datDflt)
@@ -713,6 +826,7 @@ server <- \(input, output, session) {
   #shiny::observeEvent(input$cancel, { shiny::stopApp() })
   session$onSessionEnded(\() { shiny::stopApp() })
 }
+if (exists("appRunTest")) { rm(appRunTest) }
 runKount <- 0L
 while ((!runKount) && (!exists("appRunTest"))) {
   g <- shiny:::.globals
@@ -728,9 +842,10 @@ if (Annotate) {
   AnnotFlsTbl %<o% annotTbl
   AnnotFls %<o% annotTbl$Path
 }
-fastasTbl %<o% fastasTbl
 Sp <- gsub(" *[(|[].*", "", fastasTbl$Species)
 #
+# Important! Update name here!
+fastasTbl$Name <- basename(fastasTbl$Path)
 # Deal with txt annotations:
 fasPat <- "\\.fa(s(ta(\\.fas)?)?|a)?$"
 fastasTbl$TXT <- sub(fasPat, ".txt", fastasTbl$Path) # Should catch .fasta, .fa, .faa, .fas, .fasta.fas
@@ -746,18 +861,24 @@ if (length(w)) {
 fastasTbl$Exists <- file.exists(fastasTbl$Path)
 whNotFnd <- which(!fastasTbl$Exists)
 stopifnot(length(whNotFnd) == 0L)
-whFnd <- 1L:nrow(fastasTbl)
-l <- lengths(fastasTbl$Data)
-w0 <- which(l == 0L)
-w1 <- which(l == 1L)
-w1 <- w1[is.na(fastasTbl$Data[w1])]
-w <- c(w0, w1)
+allFast <- 1L:nrow(fastasTbl)
+if (!"Data" %in% colnames(fastasTbl)) {
+   w <- 1L:nrow(fastasTbl)
+} else {
+  l <- lengths(fastasTbl$Data)
+  w0 <- which(l == 0L)
+  w1 <- which(l == 1L)
+  w1 <- w1[is.na(fastasTbl$Data[w1])]
+  w <- c(w0, w1)
+}
 fastasTbl$Data[w] <- lapply(w, \(x) {
   rs <- readr::read_lines(fastasTbl$Path[x])
   if(length(rs) == 0L) { stop(paste0("Fasta database \"", fastasTbl$Path[x], "\" appears to be empty!")) }
   return(rs)
 })
 fastasTbl$Headers[w] <- lapply(fastasTbl$Data[w], \(x) { grep("^>", x, value = TRUE) })
+fastas %<o% fastasTbl$Path
+fastasTbl %<o% fastasTbl
 #
 # I used to depend on myTAI::taxonomy()... but it has been retired, although it still works!
 # Thus, I am redistributing it, barely modified (I dropped the dplyr dependency) so I can save my old code.
@@ -786,7 +907,7 @@ if (taxTst) {
   }, "")
 }
 source(parSrc)
-dbs <- setNames(lapply(whFnd, \(i) { #i <- whFnd[1L] #i <- whFnd[2L]
+dbs <- setNames(lapply(allFast, \(i) { #i <- allFast[1L] #i <- allFast[2L] #i <- allFast[5L]
   tmp <- Format.DB(unlist(fastasTbl$Data[[i]]), #file <- unlist(fastasTbl$Data[[i]])
                    in.env = TRUE,
                    mode = fastasTbl$Type[i],
@@ -814,7 +935,7 @@ dbs <- setNames(lapply(whFnd, \(i) { #i <- whFnd[1L] #i <- whFnd[2L]
     tmp$Kingdom <- fastasTbl$Kingdom[i]
   }
   return(tmp)
-}), fastasTbl$Path[whFnd])
+}), fastasTbl$Path)
 #
 kols <- c("Organism_Full", "Organism")
 dbs_Org %<o% setNames(lapply(dbs, \(db) { #db <- dbs[[1L]] #db <- dbs[[2L]] #db <- dbs[[3L]] #db <- dbs[[4L]]
@@ -832,7 +953,7 @@ dbs_Org %<o% setNames(lapply(dbs, \(db) { #db <- dbs[[1L]] #db <- dbs[[2L]] #db 
   })$x
   org$Source[is.na(org$Source)] <- ""
   return(org)
-}), fastasTbl$Path[whFnd])
+}), fastasTbl$Path)
 tmp <- listMelt(fastasTbl$Path_list, fastasTbl$Path, c("Original", "Final"))
 dbs_Txt <- setNames(vapply(fastas_map$Actual, \(x) { #x <- fastas_map$Actual[[1L]]
   res <- try({
@@ -1115,5 +1236,4 @@ mainOrg %<o% mainOrg
 fastasTbl$Data <- NULL
 fastasTbl$Headers <- NULL
 
-#
-# * "Goddamnit! I hate this hacker crap!"
+# // * "Goddamnit! I hate this hacker crap!" //

@@ -195,6 +195,7 @@ Format.DB <- function(file,
                                     Roolz = Roolz,
                                     mode = MODE,
                                     IDs_only = IDs_only,
+                                    names_list = nms.list,
                                     trimName = trimName)
   } else {
     if (verbose) { cat(" Running serial...\n") }
@@ -203,6 +204,7 @@ Format.DB <- function(file,
                   Roolz = Roolz,
                   mode = MODE,
                   IDs_only = IDs_only,
+                  names_list = nms.list,
                   trimName = trimName)
   }
   res <- plyr::rbind.fill(res)
@@ -242,6 +244,16 @@ Format.DB <- function(file,
   }
   #res <- res[order(res$Sequence),]
   #View(res)
+  if (!"Protein ID" %in% colnames(res)) {
+    warning("Couldn't parse database!")
+    if ("Full ID"  %in% colnames(res)) {
+      res$"Protein ID" <- res$"Full ID"
+    } else if ("Common Name"  %in% colnames(res)) {
+      res$"Protein ID" <- res$"Common Name"
+    } else {
+      stop("Couldn't parse database!")
+    }
+  }
   IDsCheck <- aggregate(res$Sequence, list(res$"Protein ID"), \(x) { length(unique(x)) })
   #i <- 1L
   #i <- i+1L

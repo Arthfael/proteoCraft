@@ -14,7 +14,7 @@ SN_to_MQ(
 )
 }
 \arguments{
-\item{SN_fls}{Path to (a) Spectronaut PSMs table file (.tsv, .parquet, or both).}
+\item{SN_fls}{Path to Spectronaut PSMs table file(s) (.tsv, .parquet, or both).}
 
 \item{Fixed.mods}{A vector of those Fixed modifications which will not be reported in the results (reported by diaNN, but MQ ignores them). Default = "Carbamidomethyl"}
 

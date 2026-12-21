@@ -4,7 +4,7 @@
 \alias{.Format.DB_worker}
 \title{.Format.DB_worker}
 \usage{
-.Format.DB_worker(btch, Roolz, mode, IDs_only, trimName)
+.Format.DB_worker(btch, Roolz, mode, IDs_only, names_list, trimName)
 }
 \arguments{
 \item{btch}{Batch of fasta entries}
@@ -14,6 +14,8 @@
 \item{mode}{Mode string}
 
 \item{IDs_only}{Logical, return only IDs?}
+
+\item{names_list}{Columns containing names or IDs of proteins, isoforms, genes...}
 
 \item{trimName}{Logical, whether to trim names (anything after the last underscore will be trimmed)}
 }

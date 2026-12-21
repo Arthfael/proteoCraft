@@ -69,23 +69,21 @@ if (ok2Deliver) {
   Tsts$"Search folder" <- list()
   if (writeSearch) {
     cat(" - Copying search results to\n\t\t", topSrchDir, "\n\n")
+    tstFl <- file.exists(inDirs)
+    tstDr <- dir.exists(inDirs)
+    wDr <- which(tstDr)
+    wFl <- which(tstFl & (!tstDr))
     lapply(1L:length(inDirs), \(dir_i) { #dir_i <- 1L #dir_i <- 2L
       rs <- FALSE
-      indir <- inDirs[dir_i]
-      indirNm <- sub(".*/" , "", indir)
-      fls1 <- list.files(indir, recursive = TRUE, full.names = TRUE) # Compare with what we want to copy
-      doYouCopy <- length(fls1) > 0L
-      if (!doYouCopy) {
-        warning(paste0("     NB: input directory \"", indir, "\" is currently empty!\n         did you clear it since starting this analysis?"))
-      } else {
-        flsTbl1 <- data.frame(File = fls1,
-                              Name = basename(fls1),
-                              Size = base::file.size(fls1))
-        fls1 <- flsTbl1$Name
+      inDir <- inDirs[dir_i]
+      destDirOK <- FALSE
+      if (dir_i %in% wFl) {
+        fl1 <- basename(inDir)
+        doYouCopy <- TRUE
+        inDirNm <- sub("\\.[^.]+$" , "", sub(".*/" , "", inDir))
         kount <- 0L
-        destDirOK <- FALSE
         while (!destDirOK) {
-          destDir <- paste0(topSrchDir, "/", indirNm, c("", paste0("v", as.character(kount)))[(kount > 0L)+1L])
+          destDir <- paste0(topSrchDir, "/", inDirNm, c("", paste0("v", as.character(kount)))[(kount > 0L)+1L])
           if (dir.exists(destDir)) {
             fls2 <- list.files(destDir, recursive = TRUE, full.names = TRUE) # Does it already contain stuff?
             if (length(fls2)) { # Yes? Then...
@@ -93,28 +91,66 @@ if (ok2Deliver) {
                                     Name = basename(fls2),
                                     Size = base::file.size(fls2))
               fls2 <- flsTbl2$Name
-              destDirOK <- sum(!fls1 %in% fls2) == 0L # All the files should be here...
+              destDirOK <- fl1 %in% fls2 # All the files should be here...
               if (destDirOK) {
-                m12 <- match(fls1, fls2)
-                destDirOK <- sum(base::file.size(flsTbl1$File) != base::file.size(flsTbl2$File[m12]),
-                                 na.rm = TRUE) == 0L # ... and they should have the same size
+                m12 <- match(fl1, fls2)
+                destDirOK <- base::file.size(flsTbl1$File) == base::file.size(flsTbl2$File[m12]) # ... and they should have the same size
               }
               if (!destDirOK) { kount <- kount+1L }
             } else {
               destDirOK <- doYouCopy <- TRUE
             }
           } else { destDirOK <- doYouCopy <- TRUE }
+          if (!destDirOK) {
+            fs::file_copy(inDir, destDir)
+            destDirOK <- TRUE
+          }
         }
-        if (doYouCopy) {
-          flsTbl1$New <- paste0(destDir, "/", flsTbl1$Name)
-          flsTbl1$NewExists <- file.exists(flsTbl1$New)
-          w <- which(!flsTbl1$NewExists)
-          if (length(w)) {
-            tmpDir <- paste0(outDir, "/tmp_", dir_i)
-            if (!dir.exists(tmpDir)) { dir.create(tmpDir, recursive = TRUE) }
-            tst <- try(fs::dir_copy(indir, tmpDir), silent = TRUE)
-            rs <- !inherits(Tsts$"Search folder", "try-error")
-            if (rs) { file.rename(paste0(tmpDir, "/", indirNm), destDir) }
+      }
+      if (dir_i %in% wDr) {
+        inDirNm <- sub(".*/" , "", inDir)
+        fls1 <- list.files(inDir, recursive = TRUE, full.names = TRUE) # Compare with what we want to copy
+        doYouCopy <- length(fls1) > 0L
+        if (!doYouCopy) {
+          warning(paste0("     NB: input directory \"", inDir, "\" is currently empty!\n         did you clear it since starting this analysis?"))
+        } else {
+          flsTbl1 <- data.frame(File = fls1,
+                                Name = basename(fls1),
+                                Size = base::file.size(fls1))
+          fls1 <- flsTbl1$Name
+          kount <- 0L
+          while (!destDirOK) {
+            destDir <- paste0(topSrchDir, "/", inDirNm, c("", paste0("v", as.character(kount)))[(kount > 0L)+1L])
+            if (dir.exists(destDir)) {
+              fls2 <- list.files(destDir, recursive = TRUE, full.names = TRUE) # Does it already contain stuff?
+              if (length(fls2)) { # Yes? Then...
+                flsTbl2 <- data.frame(File = fls2,
+                                      Name = basename(fls2),
+                                      Size = base::file.size(fls2))
+                fls2 <- flsTbl2$Name
+                destDirOK <- sum(!fls1 %in% fls2) == 0L # All the files should be here...
+                if (destDirOK) {
+                  m12 <- match(fls1, fls2)
+                  destDirOK <- sum(base::file.size(flsTbl1$File) != base::file.size(flsTbl2$File[m12]),
+                                   na.rm = TRUE) == 0L # ... and they should have the same size
+                }
+                if (!destDirOK) { kount <- kount+1L }
+              } else {
+                destDirOK <- doYouCopy <- TRUE
+              }
+            } else { destDirOK <- doYouCopy <- TRUE }
+          }
+          if (doYouCopy) {
+            flsTbl1$New <- paste0(destDir, "/", flsTbl1$Name)
+            flsTbl1$NewExists <- file.exists(flsTbl1$New)
+            w <- which(!flsTbl1$NewExists)
+            if (length(w)) {
+              tmpDir <- paste0(outDir, "/tmp_", dir_i)
+              if (!dir.exists(tmpDir)) { dir.create(tmpDir, recursive = TRUE) }
+              tst <- try(fs::dir_copy(inDir, tmpDir), silent = TRUE)
+              rs <- !inherits(Tsts$"Search folder", "try-error")
+              if (rs) { file.rename(paste0(tmpDir, "/", inDirNm), destDir) }
+            }
           }
         }
       }
@@ -264,29 +300,29 @@ if (dataDeliveryOk && (length(archDirDflt) == 1L)) {
     tst <- grepl(paste0("/", projNm, "$"), archDir)
     if (!tst) { archDir <- paste0(archDir, "/", projNm) }
     if (!dir.exists(archDir)) { dir.create(archDir, recursive = TRUE) }
-    lapply(inDirs2Arch, \(indir) { #indir <- inDirs2Arch[1L]
-      indirArch <- paste0(archDir, "/", sub(".*/", "", indir))
-      if (!dir.exists(indirArch)) { dir.create(indirArch, recursive = TRUE) }
-      fls <- list.files(indir, recursive = TRUE#, all.files = TRUE
+    lapply(inDirs2Arch, \(inDir) { #inDir <- inDirs2Arch[1L]
+      inDirArch <- paste0(archDir, "/", sub(".*/", "", inDir))
+      if (!dir.exists(inDirArch)) { dir.create(inDirArch, recursive = TRUE) }
+      fls <- list.files(inDir, recursive = TRUE#, all.files = TRUE
       )
       if (length(fls)) { # Checking because we may already have archived...
         source(parSrc)
-        parallel::clusterExport(parClust, list("fls", "indir", "indirArch"), envir = environment())
+        parallel::clusterExport(parClust, list("fls", "inDir", "inDirArch"), envir = environment())
         parallel::parLapply(parClust, 1L:length(fls), \(x) { #x <- 1L
           fl <- fls[x]
-          oldFl <- paste0(indir, "/", fl)
-          nuFl <- paste0(indirArch, "/", fl)
+          oldFl <- paste0(inDir, "/", fl)
+          nuFl <- paste0(inDirArch, "/", fl)
           nuDr <- sub("/[^/]+$", "", nuFl)
           if (!dir.exists(nuDr)) { dir.create(nuDr, recursive = TRUE) }
           fs::file_move(oldFl, nuFl)
         })
         write(c(paste0("The data in this folder was archived on ", Sys.Date(), "; its new location is:"),
-                paste0("\t", indirArch),
+                paste0("\t", inDirArch),
                 ""),
-              paste0(indir, "/Archiving_log.txt"))
-        drs <- list.dirs(indir, recursive = TRUE, full.names = TRUE)
-        drs <- base::setdiff(drs, indir)
-        fls <- list.files(indir, recursive = TRUE)
+              paste0(inDir, "/Archiving_log.txt"))
+        drs <- list.dirs(inDir, recursive = TRUE, full.names = TRUE)
+        drs <- base::setdiff(drs, inDir)
+        fls <- list.files(inDir, recursive = TRUE)
         if (length(drs) && (length(fls) == 1L) && (fls == "Archiving_log.txt")) {
           for (dr in drs) { unlink(dr, TRUE, TRUE) }
         }

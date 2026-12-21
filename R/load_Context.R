@@ -53,8 +53,10 @@ load_Context <- function(record,
   }
   assign("wd", sub("^ *-> *", "", record[grep("^Temporary work directory:", record)+1L]), envir = .GlobalEnv)
   if (!dir.exists(wd)) { dir.create(wd, recursive = TRUE) }
-  lapply(inDirs, \(indir) {
-    if (!dir.exists(indir)) { warning(paste0("Input directory \"", indir, "\" does not exist!")) }
+  lapply(inDirs, \(inDir) {
+    tstFl <- file.exists(inDir)
+    tstDr <- dir.exists(inDir)
+    if (!(tstDr + tstFl)) { warning(paste0("Input \"", inDir, "\" does not exist!")) }
   })
   setwd(wd)
   assign(".obj", c(".obj", base::intersect(c("dtstNm", "inDirs", "outdir", "wd"), ls(envir = .GlobalEnv))),

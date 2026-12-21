@@ -12,7 +12,7 @@
 #' - Evidence: a data.frame similar to the evidence.txt table MaxQuant creates\cr
 #' - PTMs: a modifications table
 #' 
-#' @param alphaDIA_fl External alphaDIA precursors.tsv file.
+#' @param alphaDIA_fl Path to a alphaDIA precursors.tsv file.
 #' @param Fixed.mods A vector of those Fixed modifications which will not be reported in the results (reported by alphaDIA, but MQ ignores them). Default = "Carbamidomethyl"
 #' @param N.clust A limit on the number of vCPUs to use. If left as NULL (default), uses the number of available clusters - 1, to a minimum of 1.
 #' @param N.reserved Default = 1. Number of reserved vCPUs the function is not to use. Note that for obvious reasons it will always use at least one.

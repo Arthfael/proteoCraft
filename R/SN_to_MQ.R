@@ -9,7 +9,7 @@
 #' - Evidence: a data.frame similar to the evidence.txt table MaxQuant creates\cr
 #' - PTMs: a modifications table\cr
 #' 
-#' @param SN_fls Path to (a) Spectronaut PSMs table file (.tsv, .parquet, or both).
+#' @param SN_fls Path to Spectronaut PSMs table file(s) (.tsv, .parquet, or both).
 #' @param Fixed.mods A vector of those Fixed modifications which will not be reported in the results (reported by diaNN, but MQ ignores them). Default = "Carbamidomethyl"
 #' @param digPattern Default = "KR" for trypsin. Only used for the "Missed cleavages" column. Vector of amino acids after which the enzyme cleaves. 
 #' @param N.clust A limit on the number of vCPUs to use. If left as NULL (default), uses the number of available clusters - 1, to a minimum of 1.

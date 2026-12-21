@@ -168,7 +168,7 @@ if ((!exists("SearchSoft")) || (sum(!SearchSoft %in% names(SearchSoftware))) || 
   SearchSoft <- updtType(inDirs)
 }
 nr0 <- length(inDirs)
-dataType <- setNames(
+dataType %<o% setNames(
   if (exists("isDIA") && (length(isDIA) ==  length(SearchSoft))) {
     c("DDA", "DIA")[isDIA+1L]
   } else if (dfltDir) { "DDA" } else {
@@ -879,5 +879,8 @@ if ((!nrow(reloadedBckps)) || (!"FASTA of proteins of special interest" %in% rel
   }
 }
 Reuse_Prot_matches %<o% ("Matches of peptide sequences to parent proteins" %in% reloadedBckps$Role)
+#
+inDirs_dirs %<o% inDirs[SearchSoft %in% c("MAXQUANT", "DIANN", "FRAGPIPE")]
+isDIA %<o% setNames(dataType == "DIA", inDirs)
 #
 saveImgFun(backupFls["Main"])

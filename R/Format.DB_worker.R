@@ -6,12 +6,14 @@
 #' @param Roolz List of regex rules
 #' @param mode Mode string
 #' @param IDs_only Logical, return only IDs?
+#' @param names_list Columns containing names or IDs of proteins, isoforms, genes...
 #' @param trimName Logical, whether to trim names (anything after the last underscore will be trimmed)
 
 .Format.DB_worker <- function(btch,
                               Roolz,
                               mode,
                               IDs_only,
+                              names_list,
                               trimName) { #i <- 1L
   #DefArg(.Format.DB_worker);btch <- batChes[[1L]]
   btch <- unlist(btch)
@@ -34,13 +36,18 @@
     if (IDs_only) {
       temp1$"Protein ID" <- gsub(" \\| (Symbols: )?.*", "", sub("^>", "",temp1$Header))
     } else {
-      temp1[, c("Protein ID", "Gene", "Common Name", "Chromosome")] <- Isapply(strsplit(sub("^>", "",temp1$Header), " \\| (Symbols: )?"),
-                                                                               unlist)
-      temp1 <- temp1[, c("Protein ID", "Common Name", "Gene", "Chromosome", "Header")]
-      temp1$"Common Name" <- gsub(" / ", ";", gsub("; ", ", ", gsub("  ?", " ", temp1$"Common Name")))
-      temp1$Gene <- gsub(", +", ";", temp1$Gene)
-      temp1$Organism_Full <- "Arabidopsis thaliana"
-      nms.list <- c("Common Name", "Gene", "Protein ID")
+      MYDUDES <- do.call(rbind, strsplit(sub("^>", "", temp1$Header),
+                                         " \\| (Symbols: )?"))
+      if (ncol(MYDUDES) == 4L) {
+        temp1[, c("Protein ID", "Gene", "Common Name", "Chromosome")] <- MYDUDES
+        temp1 <- temp1[, c("Protein ID", "Common Name", "Gene", "Chromosome", "Header")]
+        temp1$"Common Name" <- gsub(" / ", ";", gsub("; ", ", ", gsub("  ?", " ", temp1$"Common Name")))
+        temp1$Gene <- gsub(", +", ";", temp1$Gene)
+        temp1$Organism_Full <- "Arabidopsis thaliana"
+        names_list <- c("Common Name", "Gene", "Protein ID")
+      } else {
+        warning("Hmmm... You sure this is a TAIR database?")
+      }
     }
   }
   if (("Name" %in% colnames(temp1))&&(trimName)) {
@@ -93,7 +100,7 @@
           return(unlist(strsplit(x, " OS=| PE=| SV="))[1L])
         } else { return("") }
       }, "")
-      nms.list <- c("Common Name", "Name", "Protein ID", "No Isoforms", "Full ID", "Gene")
+      names_list <- c("Common Name", "Name", "Protein ID", "No Isoforms", "Full ID", "Gene")
     }
     # More RefSeq-specific behaviour
     if (mode %in% c("REFSEQRNA", "REFSEQPROTEIN")) {
@@ -124,7 +131,7 @@
               return(c(x[1L], paste(x[2L:length(x)], collapse = " ")))
             })
           } else { temp1[a, u] <- vapply(b, \(x) { rev(unlist(x))[1L] }, "") }
-        } else { if (tt == "isoform") { nms.list <- base::setdiff(nms.list, "No Isoforms") }}
+        } else { if (tt == "isoform") { names_list <- base::setdiff(names_list, "No Isoforms") }}
       }
     }
     if (mode == "REFSEQCDS") {
@@ -146,7 +153,7 @@
       }, "")
       # We want to fill important columns with any value, if none is available
       w <- which(temp1$"Common Name" %in% c("", " ", "NA", NA))
-      tmpkol <- base::intersect(nms.list, colnames(temp1))
+      tmpkol <- base::intersect(names_list, colnames(temp1))
       if (length(w) && length(tmpkol)) {
         f0 <- \(x) {
           tt <- which(!x %in% c("", " ", "NA", NA))
