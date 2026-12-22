@@ -65,7 +65,7 @@ dig2DF <- dig2DF[, .(ID = list(unique(ID))),
                  by = .(Seq = Seq)]
 dig2DF <- as.data.frame(dig2DF)
 dig1DF$Candidates <- dig2DF$ID[match(dig1DF$Seq, dig2DF$Seq)]
-dig1DF <- listMelt(setNames(dig1DF$Candidates, dig1DF$ID), ColNames =  c("ID2", "ID1"))
+dig1DF <- listMelt(dig1DF$Candidates, dig1DF$ID, c("ID2", "ID1"))
 # data.table::setDT(dig1DF)
 # dig1DF <- dig1DF[, .(ID2 = list(unique(ID2))), by = .(ID1 = ID1)]
 # dig1DF <- as.data.frame(dig1DF)

@@ -186,8 +186,8 @@ if (clustHtMp) {
             if (VClustUse > 0L) { temp2 <- temp2[, 1L:VClustUse] }
           }
           if (grepl("^[0-9]+\\.?[0-9]*%$", VClustUse)) {
-            VClustUse <- as.numeric(gsub("%$", "", VClustUse))/100
-            if (VClustUse > 0) { temp2 <- temp2[, 1L:max(c(1, round(ncol(temp2)*VClustUse)))] }
+            VClustUse <- as.numeric(sub("%$", "", VClustUse))/100
+            if (VClustUse > 0L) { temp2 <- temp2[, 1L:max(c(1L, round(ncol(temp2)*VClustUse)))] }
           }
           if (VClustUse == "DEP") {
             PGflt <- sapply(names(Reg_filters), \(x) { #x <- names(Reg_filters)[1L]
@@ -384,7 +384,7 @@ if (clustHtMp) {
         Height <- length(smpls)
         # Get dendrograms
         # Modify dendrograms
-        # since we already checkes for number of rows.
+        # since we already checked for number of rows.
         # - Vertical
         v_ddata <- hclust_to_seg(v_clust)
         v_labs <- v_ddata$labels
@@ -408,9 +408,9 @@ if (clustHtMp) {
         v_Seg$yend <- xend
         v_Seg$xend <- -yend
         # Re-scale
-        # - Vertical dendrogram
-        v_labs_wdth <- Width*0.2 # if heatmap is 100 units then reserve 20 units for labels
-        v_dendr_wdth <- Width*0.05 # if heatmap is 100 units then reserve 5 units for labels
+        # - Vertical dendrogram: if total width is 100 units then reserve...
+        v_labs_wdth <- Width*0.2 # ... 20 units for labels
+        v_dendr_wdth <- Width*0.05 # ... and 5 units for branches
         xMn <- min(c(v_Seg$x, v_Seg$xend))
         xMx <- max(c(v_Seg$x, v_Seg$xend))  #Should be 0
         xWdth <- xMx - xMn
@@ -432,7 +432,7 @@ if (clustHtMp) {
         tempDat <- tempDat[match(h_labs$label, rownames(tempDat)),]
         #
         MaxChar <- 13L
-        h_labs$label2 <- gsub("^[^ ]+ - ", "", h_labs$label)
+        h_labs$label2 <- sub("^[^ ]+ - ", "", h_labs$label)
         w <- which(nchar(h_labs$label2) > MaxChar)
         h_labs$label2[w] <- paste0(substr(h_labs$label2[w], 1L, MaxChar-3L), "...")
         # Create heatmap
@@ -459,7 +459,7 @@ if (clustHtMp) {
         HcolScale <- ggplot2::scale_color_manual(name = "Protein groups cluster", values = hClScl)
         HfillScale <- ggplot2::scale_fill_manual(name = "Protein groups cluster", values = hClScl)
         # Create heatmap plot
-        Ylim <- c(-10, max(c(max(h_Seg$y) + Height*0.6), 20))
+        Ylim <- c(-10, c(max(h_Seg$y) + Height*0.6))
         #
         prot.list.marks <- FALSE
         if (prot.list.Cond) {
@@ -509,7 +509,7 @@ if (clustHtMp) {
                                   -lftSpace*1.25,
                                   min(temp2b$Xmin),
                                   max(temp2b$Xmin)+sclWdth),
-                            y = c(h_SegMx + yPadUp + c(4.5, 3.5, 2.5)*Height/10,
+                            y = c(h_SegMx + yPadUp + c(5, 3.5, 2)*Height/10,
                                   Height*0.5,
                                   rep(temp2b$Ymin[1L]-Height*0.05, 2L)),
                             angle = c(0, 0, 0, 90, 0, 0),
@@ -597,7 +597,7 @@ if (clustHtMp) {
                              ggplot2::aes(x = x-0.5, label = label2, colour = Cluster),
                              y = Height+0.05, angle = 90, cex = sqrt(yPadUp)*1.5, hjust = 0, vjust = 0)
         if (nrow(h_labs) < 250L) {
-          h_labs$label3 <- gsub(" - .*", "", h_labs$label)
+          h_labs$label3 <- sub(" - .*", "", h_labs$label)
           heatmap.plot <- heatmap.plot +
             ggplot2::geom_text(data = h_labs,
                                ggplot2::aes(x = x-0.3, label = label3, colour = Cluster),
@@ -645,9 +645,9 @@ if (clustHtMp) {
                                  ymin = -1.7, ymax = -1.3)
           }
         }
-        #poplot(heatmap.plot, 12L, 22L)
+        poplot(heatmap.plot, 12L, 22L)
         #
-        # Export evaluated version for later parallel saving
+        # Export evaluated rsion for later parallel saving
         evalPlot <- plotEval(heatmap.plot)
         heatMaps[[paste0(i, " - ", normType, ".jpeg")]] <- list(Plot = evalPlot,
                                                                 Ttl = paste0(clustDir, "/", nm, normTypeInsrt, ".jpeg"),

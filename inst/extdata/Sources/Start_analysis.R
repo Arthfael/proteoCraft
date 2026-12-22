@@ -711,8 +711,8 @@ if (scrptType == "withReps") {
   ExpMapNm %<o% "Experiment map"
   ExpMapPath %<o% paste0(paramDir, "/", ExpMapNm, ".csv")
   tmpDF <- data.frame(Full = c(ExpMapPath,
-                               paste0(paramDir, "/", c("/Factors.RData",
-                                                       "/Parameters.csv"))),
+                               paste0(paramDir, "/", c("Factors.RData",
+                                                       "Parameters.csv"))),
                       Role = c("Experimental structure map",
                                "Experimental factors",
                                "Analysis parameters"))
@@ -725,9 +725,12 @@ if (scrptType == "noReps") {
   SamplesMapNm %<o% "Samples map"
   SamplesMapPath %<o% paste0(paramDir, "/", SamplesMapNm, ".csv")
   allBckps <- rbind(allBckps,
-                    data.frame(Full = SamplesMapPath,
-                               Role = "Experimental structure map",
-                               ObjNm = "SamplesMap"))
+                    data.frame(Full = c(SamplesMapPath,
+                                        paste0(bckpsDir, "/AnalysisParam.RDS")),
+                               Role = c("Experimental structure map",
+                                        "Analysis parameters"),
+                               ObjNm = c("SamplesMap",
+                                         "AnalysisParam")))
 }
 tmpDF <- data.frame(Full = c(intPrtFst,
                              backupFls["evmatch"]),

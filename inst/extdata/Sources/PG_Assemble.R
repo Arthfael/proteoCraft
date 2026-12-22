@@ -323,9 +323,9 @@ pg$"Peptides count" <- lengths(pg$.pep.ids)
 pg$.Leading.protein.IDs <- strsplit(pg$"Leading protein IDs", ";")
 pg$.lead.protein.ids <- strsplit(pg$lead.protein.ids, ";")
 #temp <- prot[prot$Is.Leading,]
-tmp <- listMelt(pg$.lead.protein.ids, 1L:nrow(pg), ColNames = c("protID", "rowPG"))
+tmp <- listMelt(pg$.lead.protein.ids, 1L:nrow(pg), c("protID", "rowPG"))
 tmp$Contains <- prot$Contains[match(tmp$protID, prot$Prot.id)]
-tmp2 <- listMelt(tmp$Contains, 1L:nrow(tmp), ColNames = c("Contained", "row1"), asDT = TRUE)
+tmp2 <- listMelt(tmp$Contains, 1L:nrow(tmp), c("Contained", "row1"), asDT = TRUE)
 tmp2[, c("rowPG", "protID")] <- tmp[tmp2$row1, c("rowPG", "protID")]
 tmp2 <- tmp2[, .(Contained = list(base::setdiff(Contained, protID))),
              by = .(rowPG = rowPG)]

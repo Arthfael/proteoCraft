@@ -7,7 +7,7 @@
 #' WARNING: This function is recursive but in an inverted manner: if dealing with n nested lists of data.frames, it will consider 1 to be the deepest and n the shallowest (for the purpose of default L1-L(n) column names).
 #' 
 #' @param df A data.frame (matrices get silently converted to data.frame). May also be a list of data.frames, which is then traversed recursively until a data.frame is hit.
-#' @param ColNames Column names of the final output data frame. Must be the same length as the final expected data.frame, otherwise this will break. If missing we use "variable" and "value" for a normal data.frame, and add "L1"-"L2"..."L(n)" for nested lists, where "L1" is the most deeply nested list (!!!this is the inverse to standard melt practice!!!)
+#' @param ColNames Column names of the final output data frame. Must be the same length as the final expected data.frame, otherwise this will break. If missing we use as default c("variable", "value"). We add "L1"-"L2"..."L(n)" for nested lists, where "L1" is the most deeply nested list (!!!this is the inverse to standard melt practice!!!)
 #' @param id.vars Id variables - column name only, column indices are not supported! If missing, all columns are assumed to be measure variables.
 #' @param asDT Return a data.table? Logical, default = FALSE
 #' 
@@ -44,7 +44,7 @@ dfMelt <- function(df,
   l_IDvars <- length(id.vars)
   colTst <- !missing(ColNames)
   if (.depth || (!colTst || is.null(ColNames) || (!length(ColNames)))) {
-    ColNames <- c(id.vars, "value", "variable")
+    ColNames <- c(id.vars, "variable", "value")
   }
   stopifnot(is.logical(asDT),
             length(asDT) == 1L,
@@ -99,6 +99,7 @@ dfMelt <- function(df,
   }
   nc <- ncol(df) # Update
   df <- utils::stack(df)
+  df <- df[, 2L:1L]
   stopifnot(length(ColNames) == l_IDvars + ncol(df))
   colnames(df) <- ColNames[(1L + l_IDvars):length(ColNames)]
   if (l_IDvars) {

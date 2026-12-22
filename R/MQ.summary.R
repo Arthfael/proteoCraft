@@ -172,7 +172,7 @@ MQ.summary <- function(wd,
     temp <- Res[!Res$Sample %in% c("Whole dataset", ""), !grepl("%", colnames(Res))]
     if (nrow(temp)) {
       temp$Proteins <- NULL; temp$"Protein groups" <- NULL
-      temp <- dfMelt(temp, id.vars = "Sample", ColNames = c("Sample", "Type", "Count"))
+      temp <- dfMelt(temp, c("Sample", "Type", "Count"), id.vars = "Sample")
       if (UseMods) {
         temp$Modification <- vapply(as.character(temp$Type), \(x) {
           x <- unlist(strsplit(x, " - "))

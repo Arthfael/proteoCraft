@@ -2134,7 +2134,7 @@ if (pkgsCheck["3d_Cov"]) {
 temp <- data.frame(Parameter = names(AnalysisParam),
                    Value = vapply(AnalysisParam, \(x) { paste(unlist(x), collapse = ";") }, ""),
                    row.names = NULL)
-write.csv(temp, "Analysis parameters.csv", row.names = FALSE)
+write.csv(temp, paste0(wd, "/_param/Analysis parameters.csv"), row.names = FALSE)
 saveFun(AnalysisParam, backupFls["Param"])
 #
 # Save copy of this script to local work directory

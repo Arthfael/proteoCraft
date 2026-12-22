@@ -54,7 +54,7 @@ if (scrptTypeFull %in% c("Histones", "withReps_PG_and_PTMs")) {
     }, 1)
   })
   rownames(corMap) <- colnames(corMap) <- allSamples
-  corMap <- dfMelt(corMap, ColNames = c("Sample 1", "Pearson corr."))
+  corMap <- dfMelt(corMap, c("Sample 1", "Pearson corr."))
   corMap$"Sample 2" <- allSamples
   corMap <- corMap[!is.na(corMap$"Pearson corr."),]
   tmp <- myData[, g[2L:length(g)]]

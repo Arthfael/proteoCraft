@@ -106,8 +106,8 @@ for (grp in grps) { #grp <- grps[1L]
     avg <- rowMeans(replace(avg, !is.finite(avg), NA), na.rm = TRUE)
     tmpDat_M <- sweep(data2[w, smpls], 1L, avg, "-")/log10(2L)
     tmpDat_A <- sweep(data2[w, smpls], 1L, avg, "+")/2
-    tmpDat_M <- dfMelt(tmpDat_M, ColNames = c("Sample", "M (mean log2 FC)"))
-    tmpDat_A <- dfMelt(tmpDat_A, ColNames = c("Sample", "A (mean log10 Intensity)"))
+    tmpDat_M <- dfMelt(tmpDat_M, c("Sample", "M (mean log2 FC)"))
+    tmpDat_A <- dfMelt(tmpDat_A, c("Sample", "A (mean log10 Intensity)"))
     tmpDat <- data2[rep(w, length(smpls)), kol_]
     tmpDat$"Parent sample" <- tmpDat_M$Sample
     tmpDat$"M (mean log2 FC)" <- tmpDat_M$"M (mean log2 FC)"

@@ -193,27 +193,24 @@ if (ok2Deliver) {
   kount <- length(g)
   procDir %<o% paste0(outDir, "/3.", kount, "_Post_processing_", Sys.Date())
   # - 3c) most backup files are skipped, except the main backup
-  bckpDir <- paste0(wd, "/_param")
-  allMyBckps <- list.files(bckpDir, recursive = TRUE, full.names = TRUE) # Move all backup files out of the way for now
+  allMyBckps <- list.files(bckpsDir, recursive = TRUE, full.names = TRUE) # Move all backup files out of the way for now
   allMyBckps <- grep("/Backup\\.RDS$", allMyBckps, value = TRUE, invert = TRUE, ignore.case = TRUE) # We do want to export the final Backup.RDS file: it is large, but useful to have
-  allMyBckps2 <- sub(topattern(bckpDir), projDir, allMyBckps)
   if (length(allMyBckps)) {
+    tmpDr <- normalizePath(tempdir(), "/")
+    allMyBckps2 <- sub(topattern(bckpsDir), tmpDr, allMyBckps)
     fs::file_move(allMyBckps, allMyBckps2)
   }
   # - 3d) copy analysis results
   cat(" - Copying processing results from\n\t\t", wd, "\n   to\n\t\t", procDir, "\n\n")
   if (dir.exists(procDir)) { unlink(procDir) }
-  tmpDr <- sub(".*/" , paste0(outDir, "/"), wd)
-  Tsts$"Data analysis" <- try(fs::dir_copy(wd, tmpDr, overwrite = FALSE), silent = TRUE)
+  tmpDr2 <- normalizePath(tempdir(), "/")
+  Tsts$"Data analysis" <- try(fs::dir_copy(wd, tmpDr2, overwrite = FALSE), silent = TRUE)
   if (inherits(Tsts$"Data analysis", "try-error")) {
     warning("Analysis results not copied to destination - usually this is a path length issue.\nYou will have to copy them manually.")
     Tsts$"Data analysis" <- FALSE
   } else {
-    if (is.character(Tsts$"Data analysis") && (Tsts$"Data analysis" == tmpDr)) {
-      Tsts$"Data analysis" <- file.rename(tmpDr, procDir)
-      tmp <- grep("\\.RDS$", list.files(procDir, all.files = TRUE, full.names = TRUE), value = TRUE)
-      tmp <- grep("/Backup\\.RDS$", tmp, value = TRUE, invert = TRUE) # We want to export the final Backup.RDS file: it is large, but useful to have
-      unlink(tmp) # Unlink the other RDS files
+    if (is.character(Tsts$"Data analysis") && (Tsts$"Data analysis" == tmpDr2)) {
+      Tsts$"Data analysis" <- file.rename(tmpDr2, procDir)
       unlink(paste0(procDir, "/.RHistory"))
     } else {
       warning("Analysis results not copied to destination - usually this is a path length issue.\nYou will have to copy them manually.")
@@ -223,6 +220,7 @@ if (ok2Deliver) {
   # - 3e) move backup files back
   if (length(allMyBckps)) { # Now put them back in their original place
     fs::file_move(allMyBckps2, allMyBckps)
+    unlink(tmpDr)
   }
   dataDeliveryOk <- is.logical(Tsts$"Data analysis") && (!is.na(Tsts$"Data analysis")) && Tsts$"Data analysis"
 }
@@ -238,19 +236,19 @@ if (dataDeliveryOk) {
     if (!dir.exists(procParDir)) { dir.create(procParDir, recursive = TRUE) }
     fs::file_move(fls, paste0(procParDir, "/", basename(fls)))
   }
+  #
+  #openwd(procDir)
 }
 # - 4 Cleanup!
 if (dataDeliveryOk) {
   cleanUp <- c(TRUE, FALSE)[match(svDialogs::dlg_message("Should we cleanup the temporary folder? (parameter files will remain)", "yesno")$res, c("yes", "no"))]
   if (cleanUp) {
     drs <- list.dirs(wd, recursive = FALSE, full.names = TRUE)
-    unlink(drs, TRUE, TRUE)
+    drs <- drs[!basename(drs) %in% c("_backups", "_param")] # These are not removed! We need them for if we want to rerun!
+    if (length(drs)) { unlink(drs, TRUE, TRUE) }
     #openwd(wd)
   }
 }
-
-stop()
-# TIME TO RE-ORGANIZE THAT FOLDER A BIT!!!
 
 # End logging:
 if (scrptType == "withReps") { sink(NULL, type = "message") }

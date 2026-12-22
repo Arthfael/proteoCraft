@@ -9,7 +9,7 @@ dfMelt(df, ColNames, id.vars, asDT = FALSE, .depth = 0L)
 \arguments{
 \item{df}{A data.frame (matrices get silently converted to data.frame). May also be a list of data.frames, which is then traversed recursively until a data.frame is hit.}
 
-\item{ColNames}{Column names of the final output data frame. Must be the same length as the final expected data.frame, otherwise this will break. If missing we use "variable" and "value" for a normal data.frame, and add "L1"-"L2"..."L(n)" for nested lists, where "L1" is the most deeply nested list (!!!this is the inverse to standard melt practice!!!)}
+\item{ColNames}{Column names of the final output data frame. Must be the same length as the final expected data.frame, otherwise this will break. If missing we use as default c("variable", "value"). We add "L1"-"L2"..."L(n)" for nested lists, where "L1" is the most deeply nested list (!!!this is the inverse to standard melt practice!!!)}
 
 \item{id.vars}{Id variables - column name only, column indices are not supported! If missing, all columns are assumed to be measure variables.}
 

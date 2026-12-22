@@ -87,7 +87,7 @@ if (saintExprs) {
   # Prepare output table
   allSAINTs %<o% Prey
   # - match to PGs
-  tmp1 <- listMelt(strsplit(PG$"Leading protein IDs", ";"), PG$id, ColNames = c("Prot", "PG"))
+  tmp1 <- listMelt(strsplit(PG$"Leading protein IDs", ";"), PG$id, c("Prot", "PG"))
   allSAINTs$PG_id <- as.integer(tmp1$PG[match(allSAINTs$Protein, tmp1$Prot)])
   #w <- which(is.na(allSAINTs$PG_id)) # should be length 0 because we are working from "Leading protein IDs" when creating Prey/allSAINTs
   allSAINTs$"Rel. av. log10 abundance" <- PG$"Rel. av. log10 abundance"[match(allSAINTs$PG_id, PG$id)] # Not exactly, but good enough for now (this is using PG-level data for a Protein-level table)

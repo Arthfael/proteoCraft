@@ -4,8 +4,6 @@
 #
 # Map samples to comparison groups, define reference or negative filter samples...
 
-SamplesMapNm %<o% "Samples map"
-SamplesMapPath %<o% paste0(wd, "/", SamplesMapNm, ".csv")
 if (file.exists(SamplesMapPath)) {
   SamplesMap <- data.table::fread(SamplesMapPath, check.names = FALSE, data.table = FALSE)
   if (("MQ.Exp" %in% colnames(SamplesMap)) && (!"Parent sample" %in% colnames(SamplesMap))) {

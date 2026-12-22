@@ -1053,12 +1053,19 @@ while (inherits(tst, "try-error") && grepl("cannot open the connection", tst[1L]
 #
 if (pyTest$out) {
   cat("Validating SDRF file...\n")
-  cmd <- paste0(pyTest$parse_sdrf, " validate-sdrf --sdrf_file \"", sdrfPth, "\"")
+  #outFl <- sub("\\.tsv$", "_validation_log.txt", sdrfPth) # Not a bad idea... but it's empty!
+  #cmd <- paste0(pyTest$parse_sdrf, " validate-sdrf --use_ols_cache_only --sdrf_file \"", sdrfPth, "\" --out \"", outFl, "\"")
+  cmd <- paste0(pyTest$parse_sdrf, " validate-sdrf --use_ols_cache_only --sdrf_file \"", sdrfPth, "\"")
+  # NB:
+  # I have added the --use_ols_cache_only argument because otherwise this could take forever!
+  #cmd <- paste0(pyTest$parse_sdrf, " validate-sdrf-simple --use_ols_cache_only \"", sdrfPth, "\"") # Alternate...
   #cat(cmd)
+  #writeClipboard(cmd)
   a <- system(cmd, intern = TRUE)
   #openwd(dirname(sdrfPth))
-  if ((length(a) == 1L) && (a == "Everything seems to be fine. Well done.")) {
-    cat(a, "\n... but remember: it is always a good idea to also check it manually!\n\n")
+  if ((length(a) == 1L) && (a %in% c("Everything seems to be fine. Well done.",
+                                     "SDRF file is valid!"))) {
+    cat(sub("[.!]$", "...", a), "\nbut remember to also check it manually!\n\n")
   } else {
     cat(paste(a, collapse = "\n"), "\n\n")
   }

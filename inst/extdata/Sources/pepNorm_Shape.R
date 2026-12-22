@@ -124,8 +124,8 @@ if (!inherits(tstNorm, "try-error")) {
     avg <- rowMeans(replace(avg, !is.finite(avg), NA), na.rm = TRUE)
     tmpDat_M <- sweep(tmpDat[w, smplNms], 1L, avg, "-")/log10(2L)
     tmpDat_A <- sweep(tmpDat[w, smplNms], 1L,  avg, "+")/2
-    tmpDat_M <- dfMelt(tmpDat_M, ColNames = c("Sample", "M (mean log2 FC)"))
-    tmpDat_A <- dfMelt(tmpDat_A, ColNames = c("Sample", "A (mean log10 Intensity)"))
+    tmpDat_M <- dfMelt(tmpDat_M, c("Sample", "M (mean log2 FC)"))
+    tmpDat_A <- dfMelt(tmpDat_A, c("Sample", "A (mean log10 Intensity)"))
     tmpDat <- tmpDat_A
     tmpDat$"M (mean log2 FC)" <- tmpDat_M$"M (mean log2 FC)"
     rm(tmpDat_A, tmpDat_M)

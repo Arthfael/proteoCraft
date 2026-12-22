@@ -191,7 +191,7 @@ if (length(nms_)) {
 }
 allComments %<o% allComments[nms]
 
-if (cov3d_ON) {
+if (cov3D_ON) {
   # Recursively keep only plotly leaves, dropping empty branches
   prune3d <- \(x) {
     if (inherits(x, "plotly")) { return(x) }
@@ -203,9 +203,9 @@ if (cov3d_ON) {
     return(NULL)
   }
   cov3dPlots <- prune3d(cov3dPlots)
-  cov3d_ON <- length(cov3dPlots) > 0L
+  cov3D_ON <- length(cov3dPlots) > 0L
 }
-if (cov3d_ON) {
+if (cov3D_ON) {
   # Possible values
   cov3d_PDBs <- lapply(cov3dPlots, names) # prot -> PDBs
   cov3d_Smpls <- lapply(cov3dPlots, \(x) { lapply(x, names) }) # prot -> PDB -> samples
@@ -439,7 +439,7 @@ server <- \(input, output, session) {
   SAMPLE <- shiny::reactiveVal(myExp[1L])
   NORMMETH <- shiny::reactiveVal("None")
   ALLCOMMENTS <- shiny::reactiveVal(allComments)
-  if (cov3d_ON) {
+  if (cov3D_ON) {
     COV3D_PDB <- shiny::reactiveVal(cov3d_dfltPDB)
     COV3D_SMPL <- shiny::reactiveVal(cov3d_dfltSmpl)
     COV3D_PDB_dflts <- shiny::reactiveVal(cov3d_dfltPDBs)
@@ -602,7 +602,7 @@ server <- \(input, output, session) {
         prtNew <- input$myProtein
         if (prtNew == MYPROT()) { return() }
         MYPROT(prtNew)
-        if (cov3d_ON) {
+        if (cov3D_ON) {
           has3d <- prtNew %in% names(cov3dPlots)
           shinyjs::toggle("cov3D_ui", condition = has3d)
           if (has3d) {

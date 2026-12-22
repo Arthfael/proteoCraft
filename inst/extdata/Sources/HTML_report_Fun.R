@@ -584,7 +584,7 @@ make_prot_tab <- \(dflt = dfltProt,
   if (missing(tables)) { tables <- !shiny }
   myCol <- tolower(viridis::viridis(6L, alpha = 0.2)[4L])
   myExp <- if (scrptType == "noReps") { Exp } else { setNames(smplGrps, NULL) }
-  prots3d <- if (cov3d_ON) { base::intersect(prots, names(cov3dPlots)) } else { character(0L) }
+  prots3d <- if (cov3D_ON) { base::intersect(prots, names(cov3dPlots)) } else { character(0L) }
   tst3d <- length(prots3d) > 0L
   dflt3d <- tst3d && (dflt %in% prots3d) # Does the default protein have 3D data?
   if (tst3d) {
@@ -631,7 +631,7 @@ make_prot_tab <- \(dflt = dfltProt,
     cov_plots <- NULL
     if (cov_ON) {
       dfltExp <- myExp[1L]
-      exp2smpl <- listMelt(lapply(prots, \(pr) { myExp }), prots, ColNames = c("Sample", "Protein"))
+      exp2smpl <- listMelt(lapply(prots, \(pr) { myExp }), prots, c("Sample", "Protein"))
       cov_plots <- lapply(1L:nrow(exp2smpl), \(i) {
         exp <- exp2smpl$Sample[i]
         pr <- exp2smpl$Protein[i]

@@ -312,8 +312,7 @@
     #   colnames(myData2) <- c(varkol, "Sample", "Reg")
     # }
     colnames(myData)[1L] <- sub(topattern(ref), "", colnames(myData)[1L])
-    myData <- dfMelt(myData, id.vars = varkol)
-    colnames(myData) <- c(varkol, "Sample", "Y")
+    myData <- dfMelt(myData, c(varkol, "Sample", "Y"), id.vars = varkol)
     # if (tstReg) {
     #   myData$Regulated <- myData2$Reg
     #   rm(myData2)
