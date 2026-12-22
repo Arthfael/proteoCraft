@@ -334,8 +334,9 @@ pg$"Also contains" <- tmp2$Contained[match(1L:nrow(pg), tmp2$rowPG)]
 tmp1 <- pg[, c(".lead.protein.ids", "Also contains")]
 tmp2 <- prot[, c("Protein", "Prot.id")]
 tmpFls <- vapply(1L:2L, \(x) { tempfile(fileext = ".RDS") }, "")
-tmp1 <- rbind(listMelt(pg$".lead.protein.ids", ColNames = c("protID", "row"), asDT = TRUE),
-              listMelt(pg$"Also contains", ColNames = c("protID", "row"), asDT = TRUE))
+l1 <- listMelt(pg$".lead.protein.ids", ColNames = c("protID", "row"), asDT = TRUE)
+l2 <- listMelt(pg$"Also contains", ColNames = c("protID", "row"), asDT = TRUE)
+tmp1 <- rbind(l1, l2)
 tmp1$Protein <- prot$Protein[match(tmp1$protID, tmp2$Prot.id)]
 tmp1 <- tmp1[, .(.Protein.IDs = list(Protein),
                  `Protein IDs` = paste(Protein, collapse = ";")),

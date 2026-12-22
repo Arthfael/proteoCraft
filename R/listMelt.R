@@ -26,8 +26,9 @@ listMelt <- function(List,
                      asDT = FALSE,
                      .depth = 0L) {
   #List <- prjcts
-  stopifnot(inherits(List, "list"),
-            is.logical(asDT),
+  #DefArg(listMelt)
+  if (!inherits(List, "list")) { List <- as.list(List) }
+  stopifnot(is.logical(asDT),
             length(asDT) == 1L,
             !is.na(asDT))
   toInt <- FALSE
@@ -64,12 +65,11 @@ listMelt <- function(List,
   #
   if (!all(vapply(List, \(x) { is.atomic(x) && is.null(dim(x)) }, TRUE))) {
     if (.depth == 0L) { warning("listMelt: nested input list detected!") }
-    res <- lapply(seq_along(List), \(i) { #i <- 1L
+    res <- lapply(seq_along(List), \(i) { #i <- 1L #i <- 2L
       x <- listMelt(List[[i]],
                     .depth = .depth + 1L)
-      if (!is.null(x)) {
-        x[[paste0("L", .depth + 1L)]] <- Names[i]
-      }
+      if (!nrow(x)) { return() }
+      x[[paste0("L", .depth + 1L)]] <- Names[i]
       return(x)
     })
     res <- do.call(plyr::rbind.fill, res)

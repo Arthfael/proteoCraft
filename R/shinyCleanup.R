@@ -16,7 +16,7 @@ shinyCleanup <- function(max_iter = 100L) {
   #try(shiny::stopApp(), silent = TRUE) # Nope, this may be breaking the flow of code execution...
   # Drain async/reactive event loop
   # idle_rounds <- 0L
-  # while ((idle_rounds < 5L)&&(max_iter)) {
+  # while ((idle_rounds < 5L) && max_iter) {
   #   ran <- later::run_now(0L) # ... or this could be what's breaking the flow...
   #   idle_rounds <- if (!ran) { idle_rounds + 1L } else { 0L }
   #   Sys.sleep(0.01)

@@ -558,6 +558,7 @@ rmvAnnot <- expression({
 })
 #
 appNm <- paste0(dtstNm, " - Fasta databases")
+if (exists("appRunTest")) { rm(appRunTest) }
 ui <- shiny::fluidPage(
   shinyjs::useShinyjs(),
   shinyWidgets::setBackgroundColor( # Doesn't work
@@ -776,7 +777,6 @@ server <- \(input, output, session) {
     }
     i <- nri+1L
     fkLst <- lapply(pth, \(x) { })
-    cat("Hi!\n")
     datDflt <- data.frame(Path = pth,
                           Name = "",
                           Dir = dr,
@@ -820,15 +820,16 @@ server <- \(input, output, session) {
     eval(slctAnnot)
   })
   shiny::observeEvent(input$saveBtn, {
-    appRunTest <- TRUE
+    assign("appRunTest", TRUE, envir = .GlobalEnv)
     shiny::stopApp()
   })
   #shiny::observeEvent(input$cancel, { shiny::stopApp() })
-  session$onSessionEnded(\() { shiny::stopApp() })
+  session$onSessionEnded(\() {
+    shiny::stopApp()
+  })
 }
-if (exists("appRunTest")) { rm(appRunTest) }
 runKount <- 0L
-while ((!runKount) && (!exists("appRunTest"))) {
+while ((!runKount) || (!exists("appRunTest"))) {
   g <- shiny:::.globals
   g$appState <- NULL
   eval(parse(text = run_App), envir = .GlobalEnv)
@@ -842,7 +843,7 @@ if (Annotate) {
   AnnotFlsTbl %<o% annotTbl
   AnnotFls %<o% annotTbl$Path
 }
-Sp <- gsub(" *[(|[].*", "", fastasTbl$Species)
+Sp <- sub(" *[(|[].*", "", fastasTbl$Species)
 #
 # Important! Update name here!
 fastasTbl$Name <- basename(fastasTbl$Path)
@@ -863,7 +864,7 @@ whNotFnd <- which(!fastasTbl$Exists)
 stopifnot(length(whNotFnd) == 0L)
 allFast <- 1L:nrow(fastasTbl)
 if (!"Data" %in% colnames(fastasTbl)) {
-   w <- 1L:nrow(fastasTbl)
+  w <- 1L:nrow(fastasTbl)
 } else {
   l <- lengths(fastasTbl$Data)
   w0 <- which(l == 0L)
