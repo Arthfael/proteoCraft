@@ -387,7 +387,7 @@ Shiny.bindAll(table.table().node());"))
   session$onSessionEnded(\() { shiny::stopApp() })
 }
 runKount <- 0L
-while ((!runKount) || (!exists("ExpData3"))) {
+while (any(!runKount, !exists("ExpData3"))) {
   g <- shiny:::.globals
   g$appState <- NULL
   eval(parse(text = run_App), envir = .GlobalEnv)

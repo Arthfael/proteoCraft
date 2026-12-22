@@ -192,25 +192,29 @@ if (ok2Deliver) {
   g <- grep("^3(\\.[0-9]+)?_", list.dirs(outDir, FALSE, FALSE), value = TRUE)
   kount <- length(g)
   procDir %<o% paste0(outDir, "/3.", kount, "_Post_processing_", Sys.Date())
+  tmpDr <- normalizePath(tempdir(), "/")
+  tmpDr1 <- paste0(tmpDr, "/_dat")
+  if (!dir.exists(tmpDr1)) { dir.create(tmpDr1, recursive = TRUE) }
   # - 3c) most backup files are skipped, except the main backup
   allMyBckps <- list.files(bckpsDir, recursive = TRUE, full.names = TRUE) # Move all backup files out of the way for now
   allMyBckps <- grep("/Backup\\.RDS$", allMyBckps, value = TRUE, invert = TRUE, ignore.case = TRUE) # We do want to export the final Backup.RDS file: it is large, but useful to have
   if (length(allMyBckps)) {
-    tmpDr <- normalizePath(tempdir(), "/")
-    allMyBckps2 <- sub(topattern(bckpsDir), tmpDr, allMyBckps)
+    tmpDr2 <- paste0(tmpDr, "/_bckps")
+    if (!dir.exists(tmpDr2)) { dir.create(tmpDr2, recursive = TRUE) }
+    allMyBckps2 <- sub(topattern(bckpsDir), tmpDr2, allMyBckps)
     fs::file_move(allMyBckps, allMyBckps2)
   }
   # - 3d) copy analysis results
   cat(" - Copying processing results from\n\t\t", wd, "\n   to\n\t\t", procDir, "\n\n")
   if (dir.exists(procDir)) { unlink(procDir) }
-  tmpDr2 <- normalizePath(tempdir(), "/")
-  Tsts$"Data analysis" <- try(fs::dir_copy(wd, tmpDr2, overwrite = FALSE), silent = TRUE)
+  Tsts$"Data analysis" <- try(fs::dir_copy(wd, tmpDr1, overwrite = FALSE), silent = TRUE)
   if (inherits(Tsts$"Data analysis", "try-error")) {
     warning("Analysis results not copied to destination - usually this is a path length issue.\nYou will have to copy them manually.")
     Tsts$"Data analysis" <- FALSE
   } else {
-    if (is.character(Tsts$"Data analysis") && (Tsts$"Data analysis" == tmpDr2)) {
-      Tsts$"Data analysis" <- file.rename(tmpDr2, procDir)
+    tmpDr1a <- paste0(tmpDr1, "/", basename(wd))
+    if (is.character(Tsts$"Data analysis") && (Tsts$"Data analysis" == tmpDr1a)) {
+      Tsts$"Data analysis" <- file.rename(tmpDr1a, procDir)
       unlink(paste0(procDir, "/.RHistory"))
     } else {
       warning("Analysis results not copied to destination - usually this is a path length issue.\nYou will have to copy them manually.")
@@ -220,7 +224,7 @@ if (ok2Deliver) {
   # - 3e) move backup files back
   if (length(allMyBckps)) { # Now put them back in their original place
     fs::file_move(allMyBckps2, allMyBckps)
-    unlink(tmpDr)
+    unlink(tmpDr2)
   }
   dataDeliveryOk <- is.logical(Tsts$"Data analysis") && (!is.na(Tsts$"Data analysis")) && Tsts$"Data analysis"
 }
@@ -230,7 +234,7 @@ if (dataDeliveryOk) {
                     recursive = FALSE, include.dirs = FALSE) # Explicit... still doesn't work, I get dirs too...
   fls <- fls[!dir.exists(fls)] # ... so redundant filtering!
   fls <- fls[!grepl(paste0("^", dtstNm, " - .+\\.html$"), basename(fls))]
-  fls <- base::setdiff(fls, repFl)
+  fls <- base::setdiff(fls, sub(topattern(wd), procDir, repFl))
   if (length(fls)) {
     procParDir <- paste0(procDir, "/_param")
     if (!dir.exists(procParDir)) { dir.create(procParDir, recursive = TRUE) }
@@ -264,8 +268,8 @@ setwd(wd); saveImgFun(backupFls["Main"]) # Leave an ultimate backup in the tempo
 # Also save a citations report
 if (dataDeliveryOk) { setwd(procDir) } else { setwd(wd) }
 invisible(suppressMessages({
-  a <- captureOutput(grateful::cite_packages(out.dir = ".", pkgs = "Session", quiet = TRUE))
-})) # This thing won't shut up!
+  grateful::cite_packages(out.dir = ".", pkgs = "Session", quiet = TRUE)
+}))
 
 # Cleanup
 locsFl <- paste0(homePath, "/Default_locations.xlsx")

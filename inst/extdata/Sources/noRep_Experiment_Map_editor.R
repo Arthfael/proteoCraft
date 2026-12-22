@@ -140,9 +140,10 @@ ui <- shiny::fluidPage(
                    shiny::br(),
                    shiny::br(),
                    shiny::span(shiny::uiOutput("Message"), style = "color:red"),
-                   shinycssloaders::withSpinner(DT::DTOutput("mySampleMap"))),
-  shiny::br(),
-  shinyWidgets::actionBttn("saveBtn", "Save", icon = shiny::icon("save"), color = "success", style = "pill"))
+                   shinycssloaders::withSpinner(DT::DTOutput("mySampleMap")),
+                   shiny::br(),
+                   shinyWidgets::actionBttn("saveBtn", "Save", icon = shiny::icon("save"), color = "success", style = "pill")),
+  shiny::br())
 if (exists("smplMap3")) { rm(smplMap3) }
 server <- \(input, output, session) {
   # Create copies table

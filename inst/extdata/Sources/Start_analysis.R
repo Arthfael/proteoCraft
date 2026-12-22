@@ -784,14 +784,14 @@ if (nrow(allBckps)) {
         # We want to make sure that no invalid version of the object lingers
         rm(list = c(nm))
         if (ext == "fasta") {
-          suppressMessages(rm(fastas_reloaded))
+          suppressMessages(rm(intProt_reloaded))
         }
       }
     }
     if (allBckps$Reload[i]) {
       if (ext == "fasta") {
         loadInt <- TRUE
-        fastas_reloaded <- allBckps$Full[i]
+        intProt_reloaded <- allBckps$Full[i]
       }
       if (ext == "rdata") {
         try({ base::load(allBckps$Full[i]) })

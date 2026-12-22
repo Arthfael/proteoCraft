@@ -126,6 +126,12 @@ fastas_map %<o% list(Original = setNames(lapply(searchOutputs, \(x) {
   if (!length(myFastas)) { return() }
   normalizePath(myFastas, "/", FALSE)
 }), inDirs))
+if (exists("fastas")) {
+  tmp <- fastas[!basename(fastas) %in% basename(unlist(fastas_map$Original))]
+  if (length(tmp)) {
+    fastas_map$Original$envir <- tmp
+  }
+}
 orig_fastas <- fastas <- unique(unlist(fastas_map))
 if (length(fastas)) {
   w <- which(!file.exists(fastas))
@@ -149,14 +155,15 @@ if (length(fastas)) {
   fastas_map$Actual <- setNames(lapply(names(fastas_map$Original), \(nm) {
     fastas[match(fastas_map$Original[[nm]], orig_fastas)]
   }), names(fastas_map$Original))
-  fastas %<o% unique(fastas)
+  fastas <- unique(fastas)
   if (exists("loadInt") && loadInt && exists("intPrtFst") && file.exists(intPrtFst)) { # Load from input popup at start
     fastas <- base::union(fastas, intPrtFst)
   }
-  if (exists("fastas_reloaded") && file.exists(fastas_reloaded)) { # Re-load from detected local backup
-    fastas <- base::union(fastas, fastas_reloaded)
+  if (exists("intProt_reloaded") && file.exists(intProt_reloaded)) { # Re-load from detected local backup
+    fastas <- base::union(fastas, intProt_reloaded)
   }
 }
+fastas %<o% fastas
 
 #  - FracMap
 FracMap %<o% lapply(1L:length(searchOutputs), \(i) {

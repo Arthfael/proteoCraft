@@ -7,7 +7,8 @@ if (scrptType == "noReps") {
 if (scrptType == "withReps") {
   optPkgs <- optPkgs[!optPkgs$pkg %in% c("reticulate"),] #... until we add Pepper to the Reps workflows...
 }
-optPkgs_opt <- optPkgs[!vapply(optPkgs$pkg, requireNamespace, TRUE),]
+instPkgs <- installed.packages()
+optPkgs_opt <- optPkgs[!optPkgs$pkg %in% row.names(instPkgs),]
 if (nrow(optPkgs_opt)) {
   optPkgs_opt <- aggregate(optPkgs_opt$analysis, list(optPkgs_opt$pkg), .commAnd, sort = TRUE, unique = TRUE)
   colnames(optPkgs_opt) <- c("Package", "Analysis")
@@ -43,7 +44,7 @@ if (nrow(optPkgs_opt)) {
 }
 optAnalyses %<o% aggregate(optPkgs$pkg, list(optPkgs$analysis), unique)
 optAnalyses <- setNames(optAnalyses$x, optAnalyses$Group.1)
+instPkgs <- installed.packages()
 pkgsCheck %<o% vapply(optAnalyses, \(pkgs) {
-  suppressMessages(sum(!vapply(pkgs, \(pkg) { requireNamespace(pkg) }, TRUE))) == 0L
+  all(pkgs %in% rownames(instPkgs))
 }, TRUE)
-

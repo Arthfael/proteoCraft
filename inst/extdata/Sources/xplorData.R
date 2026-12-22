@@ -50,6 +50,7 @@ if (sum(c(heatMaps_ON, dimRed_ON, quant_ON, profile_ON))) {
     }
   }
   #
+  if (exists("xplorTst")) { rm(xplorTst) }
   ui <- shiny::fluidPage(
     shinyjs::useShinyjs(),
     shinyWidgets::setBackgroundColor(color = c("#F8F8FF", "#F1F5DF"),
@@ -205,13 +206,20 @@ if (sum(c(heatMaps_ON, dimRed_ON, quant_ON, profile_ON))) {
       return(ggQuantLy[[QUANTTYPE()]][[SAMPLE()]]$plotly)
     }))
     #
-    shiny::observeEvent(input$exitBtn, shiny::stopApp())
-    session$onSessionEnded(\() shiny::stopApp())
+    shiny::observeEvent(input$exitBtn, {
+      assign("xplorTst", TRUE, envir = .GlobalEnv)
+      shiny::stopApp()
+    })
+    session$onSessionEnded(\() { shiny::stopApp() })
   }
-  g <- shiny:::.globals
-  g$appState <- NULL
-  eval(parse(text = run_App), envir = .GlobalEnv)
-  shinyCleanup()
+  runKount <- 0L
+  while (any(!runKount, !exists("xplorTst"))) {
+    g <- shiny:::.globals
+    g$appState <- NULL
+    eval(parse(text = run_App), envir = .GlobalEnv)
+    shinyCleanup()
+    runKount <- runKount + 1L
+  }
 }
 try({
   rm(plotLeatMaps,
